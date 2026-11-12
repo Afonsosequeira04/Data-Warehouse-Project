@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-11-12)
 
 ## Context
 
@@ -17,7 +17,7 @@ Airflow on MWAA cannot host those services. MWAA is treated as an ephemeral envi
 Constraints that already apply:
 
 - The repository is public; no credentials in Git (AGENTS.md).
-- Streaming and its compute are not bound by the US$10/month batch guardrail or by Free Edition limits; the model is defined in ADR-011 (Proposed).
+- Streaming and its compute are not bound by the US$10/month batch guardrail or by Free Edition limits; the model is defined in ADR-011 (Accepted 2026-11-12).
 - Terraform is split into persistent and ephemeral AWS stacks (D-006). Kinesis and any producer compute must live in a root that is applied and destroyed manually, never by merge-to-`main` CI.
 - ECS is listed as out of scope in AGENTS.md today. Using it requires this ADR to be Accepted and AGENTS.md to say so explicitly.
 - No unverified cost figures are assumed here. Actual prices must be checked before any apply.
@@ -76,7 +76,7 @@ USGS Water Data, NOAA buoys and GDACS need to be called on an interval. Options 
 ### Cost
 
 - Option 1 has no direct cloud compute cost but is not continuous.
-- Option 2 and Option 3 bill while the producer is running. The streaming budget envelope is defined in ADR-011 (Proposed); no monthly figure is assumed here. Whichever option is chosen, the expected resources, the start command and the exact stop/destroy command must be documented, and Afonso creates and destroys the resources manually while the streaming root is applied.
+- Option 2 and Option 3 bill while the producer is running. The streaming budget envelope is defined in ADR-011 (Accepted 2026-11-12); no monthly figure is assumed here. Whichever option is chosen, the expected resources, the start command and the exact stop/destroy command must be documented, and Afonso creates and destroys the resources manually while the streaming root is applied.
 
 ### Operations
 
@@ -103,18 +103,37 @@ USGS Water Data, NOAA buoys and GDACS need to be called on an interval. Options 
 
 ## Open Questions
 
-- Terraform root layout: should Kinesis and the producer container live in one `aws/streaming` root, or in separate roots? This ADR records the question, not the answer. It is decided when this ADR is Accepted.
+Outcomes decided on 2026-11-12, with the original questions kept.
+
+- Terraform root layout: should Kinesis and the producer container live in one `aws/streaming` root, or in separate roots?
+  **Outcome:** one root. Kinesis, ECR and the ECS task, service and cluster live in
+  `infra/terraform/aws/streaming`, applied and destroyed manually.
 - Task sizing, image build and registry configuration: decided at implementation time.
+  **Outcome:** still open; resolved during P4c implementation, with current pricing checked before any apply.
 - How the container reports liveness and failures: to be defined at implementation time.
+  **Outcome:** still open; resolved during P4c implementation.
 
 ## Decision
 
-*To be filled when Accepted: which option was chosen and why.*
+Accepted by Afonso on 2026-11-12.
+
+**Option 2: Amazon ECS Fargate.** One Python container runs the EMSC WebSocket consumer and the USGS Water
+Data, NOAA buoy and GDACS polling loops. Kinesis, ECR and the ECS task live in a single Terraform root,
+`infra/terraform/aws/streaming`, applied and destroyed manually by Afonso; CI never creates it and the
+persistent and ephemeral stacks are not involved.
+
+Why: it gives a reproducible, deployed, always-on producer with a narrow task role and centralised logs,
+independent of the ephemeral MWAA (D-005), without adding a pet server (Option 3) and without the freshness
+weakness of a local process (Option 1).
+
+- **Task sizing** stays open for implementation.
+- **Liveness and failure reporting** stay open for implementation.
+- **A local process stays allowed for spikes only**; it is not the production runtime.
 
 ## Related
 
 - ADR-008: Streaming ingestion path (EMSC, AISstream, USGS Water Data, NOAA buoys, GDACS → Kinesis → Databricks)
-- ADR-011: Compute and budget model for streaming and large-volume extensions (Proposed)
+- ADR-011: Compute and budget model for streaming and large-volume extensions (Accepted 2026-11-12)
 - ADR-004: MWAA ephemeral operating model
 - D-005: MWAA is ephemeral; a producer cannot depend on it
 - D-006: Persistent and ephemeral Terraform stacks
