@@ -114,19 +114,29 @@ Data and imagery are freely available and may be stored and redistributed; NASA 
 | **Mode** | Polling |
 | **Type** | HTTP polling API (always-on) |
 | **Owner/Provider** | USGS |
-| **Endpoint** | To verify in spike |
-| **Authentication** | To verify in spike |
-| **Rate Limits** | To verify in spike |
-| **Response Format** | To verify in spike |
-| **Expected Volume** | To verify in spike |
-| **Data Grain** | To verify in spike (expected: one observation per gauge and timestamp) |
-| **Polling interval** | To verify in spike |
-| **History available for initial backfill** | To verify in spike |
+| **Endpoint** | USGS Water Data OGC API: `https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items` (latest value per series) and `.../collections/continuous/items` (window). The legacy `waterservices.usgs.gov/nwis/iv/` still answered in the spike but its site says it will be permanently shut down on 2027-02-22, so it is not used (verified 2026-11-12) |
+| **Authentication** | None required. An optional free API key (`api_key` query parameter or `X-Api-Key` header) raises the rate limit; the producer does not need one at its request volume (verified 2026-11-12) |
+| **Rate Limits** | No numeric anonymous limit is published, and anonymous responses carried no `X-RateLimit-*` headers; the documented behaviour is HTTP 429 "Too Many Requests" once a limit is hit, with API keys giving higher limits. The producer makes one request per poll (all sites in one call), so at a 5-minute poll that is 288 requests per day (verified 2026-11-12) |
+| **Response Format** | GeoJSON `FeatureCollection` with `numberReturned`, `timeStamp` and `links`; one `Feature` per observation with a `Point` geometry and a UUID `id`. `properties`: `time_series_id`, `monitoring_location_id` (agency-prefixed, e.g. `USGS-01646500`), `parameter_code`, `statistic_id`, `time`, `value`, `unit_of_measure`, `approval_status`, `qualifier`, `last_modified`, `method_category`. `value` is a **string** and is null when there is no value; `qualifier` is a list or null; `statistic_id` is `00011` (instantaneous). `limit` above 50 000 is rejected and unknown query parameters are silently ignored (verified 2026-11-12) |
+| **Expected Volume** | Per series the payload grows linearly: one site and both parameters returned 2 features (2.9 KB) from `latest-continuous` and 5 features (5.3 KB) for a 30-minute window. A bounded watch list of N sites × 2 parameters produces about 2N features per poll. For comparison, Texas alone has 1 634 series for `00060`+`00065` (1 458 features and 1.04 MB for a 15-minute window) and the whole country has 14 268 series for `00060` (10.2 MB), which is why the producer polls a bounded list, not a state or the country |
+| **Data Grain** | One observation per time series per timestamp: site + parameter code + statistic + `time`. `USGS-01646500` `00060` reported at a 5-minute cadence; other series report at 15 minutes |
+| **Polling interval** | Every 5 minutes with a 15-minute lookback window, so every 5-minute observation is captured even when one poll is delayed and a failed poll does not create a gap. Windows therefore overlap and the same observation can arrive more than once |
+| **Deduplication key** | (`monitoring_location_id`, `parameter_code`, `time`). Bronze keeps every message; Silver deduplicates on that key. `statistic_id` is constant (`00011`) for this path but is stored so the key can be extended if other statistics are ever ingested |
+| **History available for initial backfill** | Yes: `continuous` returned 15-minute data for 2000, 2007 and 2015 windows for `USGS-01646500`, so history predates any streaming use; `daily` returned values for June 1990. Backfill pages with `offset` (`skip` is rejected) and a page is capped at 50 000 observations (verified 2026-11-12) |
+| **Missing and estimated values** | A missing value is `value: null` with a `qualifier` list, observed as `["DRY"]` (no water). `["LESSTHAN"]` marks a value of `0.00` that means "less than reporting precision". Every sampled row was `approval_status: Provisional`. The producer must publish these as-is and must not coerce null to zero |
+| **Station set** | A static watch list in configuration, read from an environment variable. Candidate sites must be validated, not assumed: in the spike three of five candidate gauges returned no rows at all for these parameters, so the producer logs a site that returns nothing instead of failing silently. The exact default list is fixed with the producer code, not in this spike |
 | **Raw S3 Path Pattern** | Not applicable — Kinesis path; first persistent copy is Bronze. Rejected messages: `s3://<bucket>/quarantine/stream/usgs_water_gauges/` |
-| **Destination** | Bronze: `<catalog>.bronze.stream_usgs_water_gauges` (name proposed in ADR-008) |
+| **Destination** | Bronze: `<catalog>.bronze.stream_usgs_water_gauges` (name per ADR-008) |
 | **Business Questions** | BQ-003 (primary); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. The spike must confirm the parameter list for gauge height and discharge, how missing/estimated values are represented, the polling interval and the history available for backfill. |
+| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. Parameters: `00060` (discharge, `ft^3/s`) and `00065` (gage height, `ft`). Fixtures: `tests/fixtures/usgs_water_gauges/`. |
+
+### Licence (verified 2026-11-12)
+
+USGS products are, for the most part, in the public domain. Verbatim from the API documentation page:
+
+- "Although this information product, for the most part, is in the public domain, it also may contain copyrighted materials as noted in the text. Permission to reproduce copyrighted items must be secured from the copyright owner."
+- "Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government."
 
 ---
 

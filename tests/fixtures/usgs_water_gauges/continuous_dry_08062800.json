@@ -1,0 +1,65 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "time_series_id": "69dc4d725cb4408ab11d23936d8349a2",
+        "monitoring_location_id": "USGS-08062800",
+        "parameter_code": "00065",
+        "statistic_id": "00011",
+        "time": "2026-11-12T09:45:00+00:00",
+        "value": null,
+        "unit_of_measure": "ft",
+        "approval_status": "Provisional",
+        "qualifier": [
+          "DRY"
+        ],
+        "last_modified": "2026-11-12T09:54:22.473021+00:00",
+        "method_category": "UNKWN"
+      },
+      "id": "2b661a4e-a5b3-43f9-bd0d-011da2a1fda8",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -96.112750824136,
+          32.5034712905145
+        ]
+      }
+    }
+  ],
+  "numberReturned": 1,
+  "links": [
+    {
+      "type": "application/geo+json",
+      "rel": "self",
+      "title": "This document as GeoJSON",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?f=json&monitoring_location_id=USGS-08062800&parameter_code=00065&time=2026-11-12T09%3A45%3A00Z%2F2026-11-12T10%3A00%3A00Z&limit=10"
+    },
+    {
+      "rel": "alternate",
+      "type": "application/ld+json",
+      "title": "This document as RDF (JSON-LD)",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?f=jsonld&monitoring_location_id=USGS-08062800&parameter_code=00065&time=2026-11-12T09%3A45%3A00Z%2F2026-11-12T10%3A00%3A00Z&limit=10"
+    },
+    {
+      "type": "text/html",
+      "rel": "alternate",
+      "title": "This document as HTML",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?f=html&monitoring_location_id=USGS-08062800&parameter_code=00065&time=2026-11-12T09%3A45%3A00Z%2F2026-11-12T10%3A00%3A00Z&limit=10"
+    },
+    {
+      "type": "text/csv; charset=utf-8",
+      "rel": "alternate",
+      "title": "This document as CSV",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?f=csv&monitoring_location_id=USGS-08062800&parameter_code=00065&time=2026-11-12T09%3A45%3A00Z%2F2026-11-12T10%3A00%3A00Z&limit=10"
+    },
+    {
+      "type": "application/json",
+      "title": "Continuous values",
+      "rel": "collection",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous"
+    }
+  ],
+  "timeStamp": "2026-11-12T10:12:02.429608Z"
+}
