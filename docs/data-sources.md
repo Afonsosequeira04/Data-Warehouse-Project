@@ -25,17 +25,31 @@ Everything marked **"To verify in spike"** is unknown today. Each source gets on
 | **Mode** | Streaming |
 | **Type** | Public real-time feed (WebSocket) |
 | **Owner/Provider** | EMSC (European-Mediterranean Seismological Centre) |
-| **Endpoint** | To verify in spike |
-| **Authentication** | To verify in spike |
-| **Rate Limits** | To verify in spike |
-| **Response Format** | To verify in spike |
-| **Expected Volume** | To verify in spike |
-| **Data Grain** | To verify in spike (expected: one earthquake event per message) |
+| **Endpoint** | Real-time: `wss://www.seismicportal.eu/standing_order/websocket` (SockJS alternative `https://www.seismicportal.eu/standing_order`; its `/info` reports `"websocket":true`). Backfill and history: `https://www.seismicportal.eu/fdsnws/event/1/query` (FDSN WS-EVENT) (verified 2026-11-12) |
+| **Authentication** | None: no key, token or account. A plain HTTPS GET to the WebSocket path returns HTTP 400 because it needs an upgrade, not because it needs credentials (verified 2026-11-12) |
+| **Rate Limits** | No numeric limit is published in the service terms or the FDSN documentation. The provider's own guidance is to use the WebSocket for real time and not to poll the FDSN service repeatedly ("it can overload the fdsn-event service"), which is why the producer holds the socket and uses FDSN only for backfill (verified 2026-11-12) |
+| **Response Format** | WebSocket: one JSON text frame per event change, keys `action` (`create` or `update`) and `data` (GeoJSON `Feature` with `geometry` and `id`, where `id` equals `properties.unid`). `properties`: `source_id`, `source_catalog`, `lastupdate`, `time`, `flynn_region`, `lat`, `lon`, `depth`, `evtype`, `auth`, `mag`, `magtype`, `unid`. Frames are 555-572 bytes, no trailing newline, and the body inside `data` is pretty-printed while the prefix is not. No backlog on connect and no heartbeat frame. FDSN backfill: JSON `FeatureCollection` with the same `properties`, or `text`/`xml` |
+| **Expected Volume** | WebSocket, measured 2026-11-12T09:46-10:01Z: 6 frames in 900 s (4 `create`, 2 `update`), 24 frames/hour, well under 1 MB/day. FDSN counts: 441 events on 2026-11-11, 26 of them with `minmagnitude=4.5`; 13 366 events in October 2026 |
+| **Data Grain** | One message per event revision, not per event: an event produces a `create` and then further `update` frames, and two revisions of the same event arrived three seconds apart. Message identity is (`unid`, `lastupdate`); deduplication in Silver keeps the newest `lastupdate` per `unid` |
+| **Polling interval** | Not applicable for the WebSocket: the producer holds the connection and reconnects with backoff. FDSN is used only for backfill, one paginated sweep, not a polling loop |
+| **History available for initial backfill** | Yes, through FDSN: earliest event returned is 1998-01-01, `updatedafter` returns events revised after a timestamp, and a single request returns at most 20 000 events (a wider window returns exactly 20 000, so paging uses `offset`) (verified 2026-11-12) |
 | **Raw S3 Path Pattern** | Not applicable — Kinesis path; first persistent copy is Bronze. Rejected messages: `s3://<bucket>/quarantine/stream/emsc_earthquakes/` |
-| **Destination** | Bronze: `<catalog>.bronze.stream_emsc_earthquakes` (name proposed in ADR-008); Silver/Gold via dbt incremental |
+| **Destination** | Bronze: `<catalog>.bronze.stream_emsc_earthquakes` (name per ADR-008); Silver/Gold via dbt incremental |
 | **Business Questions** | BQ-001 (primary); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. Streaming path only; ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. Terms, licence and message shape to be captured in the spike. |
+| **Notes** | Built in P4c. Streaming path only; ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. **Subscription filter: none, and none is needed.** The provider documents no server-side filter parameter; filtering is a client-side decision (its own sample filters on magnitude and a bounding box). At 24 frames/hour and under 1 MB/day, one Kinesis shard is nowhere near its limit, so the producer publishes every message and the hazard filtering belongs to Silver/Gold. Revisit only if the measured rate rises by orders of magnitude. Late revisions of old events do arrive (an `update` for a 2026-11-02 event on 2026-11-12), so Bronze keeps ingestion time, not event time. Fixtures: `tests/fixtures/emsc_earthquakes/`. |
+
+### Licence and attribution (verified 2026-11-12)
+
+EMSC-CSEM publishes datasets and data-service products under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+the real-time page states the same for WebSocket data. Attribution is required and the terms give the form. The
+website, the services themselves and the internal databases are not CC BY, and bulk-copying or mirroring them needs
+written permission, so the platform stores the messages it consumes and does not mirror the catalogue. Recorded
+verbatim from [seismicportal.eu/terms.html](https://www.seismicportal.eu/terms.html):
+
+- "Datasets and products downloaded from our data services are provided under the Creative Commons Attribution 4.0 International (CC BY 4.0) license, which permits reuse, including commercial use, as long as there is attribution."
+- "When using data from the SeismicPortal, please give proper credit, for example: *Credit: EMSC-CSEM SeismicPortal, https://www.seismicportal.eu*"
+- "Reproducing or redistributing them in whole or in substantial part, for example mirroring the site or bulk-copying a database, requires prior written permission from EMSC-CSEM."
 
 ---
 
