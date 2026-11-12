@@ -19,7 +19,7 @@ Constraints that already apply:
 - The repository is public; no credentials in Git (AGENTS.md).
 - Streaming and its compute are not bound by the US$10/month batch guardrail or by Free Edition limits; the model is defined in ADR-011 (Accepted 2026-11-12).
 - Terraform is split into persistent and ephemeral AWS stacks (D-006). Kinesis and any producer compute must live in a root that is applied and destroyed manually, never by merge-to-`main` CI.
-- ECS is listed as out of scope in AGENTS.md today. Using it requires this ADR to be Accepted and AGENTS.md to say so explicitly.
+- ECS is listed as out of scope in AGENTS.md today. Using it requires this ADR to be Accepted and AGENTS.md to say so explicitly. Accepting this ADR on 2026-11-12 lifted that restriction for ECS/Fargate and ECR, but only inside `infra/terraform/aws/streaming`, applied and destroyed manually; every other AWS service keeps its previous scope.
 - No unverified cost figures are assumed here. Actual prices must be checked before any apply.
 
 This ADR does not decide the producer's internal design (reconnect policy, batching, schema validation). It decides only where that process runs.
