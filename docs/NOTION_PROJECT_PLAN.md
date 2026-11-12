@@ -19,9 +19,9 @@ FRED Economic Series) to a cross-source Earth-monitoring lakehouse. Six public s
 EMSC (earthquakes), AISstream (vessel positions), NASA FIRMS (active fires), USGS Water Data (gauges),
 NOAA buoys, and GDACS (disaster alerts). P3 and P4 were completed against the retired World Bank and FRED
 sources; they stay in this plan as completed legacy history and their evidence is kept unchanged. The current
-roadmap continues at P4b. ADR-010 (always-on producer runtime), ADR-011 (streaming compute and budget),
-and ADR-012 (re-scoped Supabase operational source) are `Proposed`; ADR-008 was rewritten for the streaming path.
-Only Afonso moves an ADR to `Accepted`.
+roadmap continues at P4c. ADR-008 (streaming ingestion path), ADR-010 (always-on producer runtime) and ADR-011
+(streaming compute and budget) were accepted on 2026-11-12; ADR-012 (re-scoped Supabase operational source) is
+still `Proposed`. Only Afonso moves an ADR to `Accepted`.
 
 Earlier revision note: this version adds a phase for the ephemeral MWAA environment, moves Terraform to the start
 of the project (persistent + ephemeral stacks), turns the open technical questions into ADRs, and adds a
@@ -42,7 +42,7 @@ never touch. See `AGENTS.md` (D-001 to D-006) for the full list.
 | P3 | API 1 ingestion (legacy) | **DONE** — World Bank Indicators -> S3 raw -> Bronze (source retired 2026-11-06) |
 | P4 | API 2 ingestion (legacy) | **DONE** — FRED -> S3 raw -> Bronze (source retired 2026-11-06) |
 | P4b | NASA FIRMS batch ingestion | **DONE** — three VIIRS satellites -> S3 raw -> Bronze via COPY INTO (2026-11-10) |
-| P4c | Always-on foundation (EMSC, USGS, NOAA, GDACS) | One container on ECS Fargate -> Kinesis -> Structured Streaming -> Bronze (blocked until ADR-008, ADR-010 and ADR-011 are Accepted) |
+| P4c | Always-on foundation (EMSC, USGS, NOAA, GDACS) | One container on ECS Fargate -> Kinesis -> Structured Streaming -> Bronze (in progress; ADR-008, ADR-010 and ADR-011 accepted 2026-11-12) |
 | P5 | dbt Silver + Gold | Models, tests, snapshots over NASA FIRMS, EMSC, USGS, NOAA and GDACS |
 | P6 | Data quality + quarantine | Rejected records visible and explained |
 | P7 | daily_pipeline | Daily MWAA DAG for FIRMS ingestion, Fivetran trigger/wait, Bronze load, dbt build and dbt test |
@@ -396,7 +396,7 @@ ADR-011 are `Accepted`, which is Afonso's decision.
 consumer for EMSC and polling loops for USGS Water Data, NOAA buoys and GDACS, publishing every message to
 Kinesis and landing it in Bronze through Databricks Structured Streaming.
 
-Blocked until ADR-008, ADR-010 and ADR-011 are `Accepted`.
+ADR-008, ADR-010 and ADR-011 were accepted on 2026-11-12; this phase is in progress.
 
 ### Tasks
 

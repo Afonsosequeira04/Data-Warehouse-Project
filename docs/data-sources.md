@@ -6,7 +6,7 @@ Status values: `Not selected` | `Shortlisted` | `Selected` | `Ready` | `Retired`
 
 `Mode` is mandatory for every source. It determines the ingestion path and the phase that builds it:
 
-- **Streaming** — a long-lived WebSocket consumer runs inside the always-on producers container and publishes each message to Kinesis Data Streams; a Databricks Structured Streaming job lands it in a Bronze stream table. Proposed in ADR-008; the runtime is proposed in ADR-010.
+- **Streaming** — a long-lived WebSocket consumer runs inside the always-on producers container and publishes each message to Kinesis Data Streams; a Databricks Structured Streaming job lands it in a Bronze stream table. Decided in ADR-008; the runtime is decided in ADR-010 (both accepted 2026-11-12).
 - **Polling** — a long-lived loop in the same always-on producers container calls an HTTP API at a fixed interval and publishes each response to Kinesis Data Streams; it follows the same Bronze path as streaming.
 - **Batch** — a scheduled MWAA/Airflow task pulls an HTTP API and writes raw JSON to S3; Bronze loads it with COPY INTO (ADR-001).
 - **Managed sync** — a Fivetran connector, with no custom ingestion code.
@@ -35,7 +35,7 @@ Everything marked **"To verify in spike"** is unknown today. Each source gets on
 | **Destination** | Bronze: `<catalog>.bronze.stream_emsc_earthquakes` (name proposed in ADR-008); Silver/Gold via dbt incremental |
 | **Business Questions** | BQ-001 (primary); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. Streaming path only; blocked until ADR-008, ADR-010 and ADR-011 are Accepted. Terms, licence and message shape to be captured in the spike. |
+| **Notes** | Built in P4c. Streaming path only; ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. Terms, licence and message shape to be captured in the spike. |
 
 ---
 
@@ -112,7 +112,7 @@ Data and imagery are freely available and may be stored and redistributed; NASA 
 | **Destination** | Bronze: `<catalog>.bronze.stream_usgs_water_gauges` (name proposed in ADR-008) |
 | **Business Questions** | BQ-003 (primary); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. Blocked until ADR-008, ADR-010 and ADR-011 are Accepted. The spike must confirm the parameter list for gauge height and discharge, how missing/estimated values are represented, the polling interval and the history available for backfill. |
+| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. The spike must confirm the parameter list for gauge height and discharge, how missing/estimated values are represented, the polling interval and the history available for backfill. |
 
 ---
 
@@ -136,7 +136,7 @@ Data and imagery are freely available and may be stored and redistributed; NASA 
 | **Destination** | Bronze: `<catalog>.bronze.stream_noaa_ocean_buoys` (name proposed in ADR-008) |
 | **Business Questions** | BQ-002 (primary); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. Blocked until ADR-008, ADR-010 and ADR-011 are Accepted. The spike must confirm which station set and which measurements (wave height, atmospheric pressure) are available, their update cadence, the polling interval and the history available for backfill. |
+| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. The spike must confirm which station set and which measurements (wave height, atmospheric pressure) are available, their update cadence, the polling interval and the history available for backfill. |
 
 ---
 
@@ -160,7 +160,7 @@ Data and imagery are freely available and may be stored and redistributed; NASA 
 | **Destination** | Bronze: `<catalog>.bronze.stream_gdacs_disaster_alerts` (name proposed in ADR-008) |
 | **Business Questions** | BQ-005 (primary) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. Blocked until ADR-008, ADR-010 and ADR-011 are Accepted. The spike must decide RSS or API, record the polling interval and the history available for backfill, and record how event updates (same event, new alert level) appear so Silver can keep history without duplicating events. |
+| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. The spike must decide RSS or API, record the polling interval and the history available for backfill, and record how event updates (same event, new alert level) appear so Silver can keep history without duplicating events. |
 
 ---
 

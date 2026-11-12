@@ -19,10 +19,10 @@ over adding services just to make the architecture look larger.
 ## Current phase
 
 ```
-Current phase : P4b - NASA FIRMS batch ingestion
-Status        : Definition of Done met on 2026-11-10; kept open until ADR-008, ADR-010 and ADR-011 are Accepted
-Last completed: P4 - API 2 ingestion
-Next phase    : P4c - Always-on foundation (blocked: ADR-008, ADR-010 and ADR-011 are Proposed)
+Current phase : P4c - Always-on foundation (EMSC, USGS Water Data, NOAA buoys, GDACS)
+Status        : In progress; ADR-008, ADR-010, ADR-011 Accepted on 2026-11-12
+Last completed: P4b - NASA FIRMS batch ingestion
+Next phase    : P5 - dbt Silver + Gold + tests + snapshots
 ```
 
 Rules for this block:
@@ -158,8 +158,8 @@ tables `watch_region` and `alert_rule` for the Earth-monitoring platform.
 
 ## Open decisions (ADRs)
 
-All ADRs are listed here. ADR-001 to ADR-004, ADR-006 and ADR-007 are Accepted; ADR-007 is amended by
-ADR-012 (Proposed). ADR-008, ADR-009, ADR-010, ADR-011 and ADR-012 are Proposed and must not be implemented
+All ADRs are listed here. ADR-001 to ADR-004, ADR-006, ADR-007, ADR-008, ADR-010 and ADR-011 are Accepted;
+ADR-007 is amended by ADR-012 (Proposed). ADR-009 and ADR-012 are Proposed and must not be implemented
 until Afonso accepts them.
 
 | ADR | Question | Status |
@@ -171,10 +171,10 @@ until Afonso accepts them.
 | ADR-005 | Amazon RDS PostgreSQL as the operational source for Fivetran | Superseded by ADR-007 |
 | ADR-006 | Unity Catalog grants in dev with single principal | Accepted |
 | ADR-007 | Supabase PostgreSQL as the operational source for Fivetran | Accepted (amendment proposed in ADR-012) |
-| ADR-008 | Streaming ingestion path (P4c and P8b): EMSC, AISstream, USGS Water Data, NOAA and GDACS through Kinesis into Delta | Proposed |
+| ADR-008 | Streaming ingestion path (P4c and P8b): EMSC, AISstream, USGS Water Data, NOAA and GDACS through Kinesis into Delta | Accepted (2026-11-12) |
 | ADR-009 | Should an OpenCode agent propose new data sources, and with how much autonomy (P12)? | Proposed |
-| ADR-010 | Where do the always-on ingestion producers run (local machine, ECS Fargate, small EC2)? | Proposed |
-| ADR-011 | Compute and budget model for streaming and large-volume extensions | Proposed |
+| ADR-010 | Where do the always-on ingestion producers run (local machine, ECS Fargate, small EC2)? | Accepted (2026-11-12) |
+| ADR-011 | Compute and budget model for streaming and large-volume extensions | Accepted (2026-11-12) |
 | ADR-012 | Re-scope the Supabase operational source to `watch_region` and `alert_rule` | Proposed |
 
 The current sources and business questions live in `docs/data-sources.md` and `docs/business-questions.md`:
@@ -202,8 +202,8 @@ GitHub ─> GitHub Actions (OIDC) ─> Terraform / deployment / dbt checks
 
 The mechanism that turns batch raw JSON in S3 into a Bronze Delta table is **COPY INTO via Databricks SQL Warehouse** (ADR-001).
 Do not assume `read_files`, streaming tables, or dbt does it. Streaming and polling sources (EMSC, AISstream,
-USGS Water Data, NOAA, GDACS) follow ADR-008 (Proposed) and land through Kinesis into Bronze stream tables
-once that ADR is Accepted. They never go through MWAA or S3 raw.
+USGS Water Data, NOAA, GDACS) follow ADR-008 (Accepted 2026-11-12) and land through Kinesis into Bronze stream
+tables. They never go through MWAA or S3 raw.
 
 ### Core layers
 
@@ -217,7 +217,7 @@ once that ADR is Accepted. They never go through MWAA or S3 raw.
 ### Ingestion responsibilities
 
 - Python + Airflow owns extraction for the one MWAA batch source (NASA FIRMS): pagination, rate limiting, retries, schema validation, and writing raw JSON to S3.
-- Python streaming producers own continuous WebSocket ingestion (EMSC, AISstream) and polling loops (USGS Water Data, NOAA, GDACS); all five run in one container on ECS Fargate and write to Kinesis once ADR-008 and ADR-010 are Accepted.
+- Python streaming producers own continuous WebSocket ingestion (EMSC, AISstream) and polling loops (USGS Water Data, NOAA, GDACS); all five run in one container on ECS Fargate and write to Kinesis (ADR-008 and ADR-010, Accepted 2026-11-12).
 - dbt does not own the main API ingestion. dbt starts at Bronze/Raw and transforms toward Silver/Gold.
 - Fivetran is an additional ingestion path, not a prerequisite for the core platform.
 - Airflow may coordinate Fivetran through its API, including triggering and waiting for synchronization,
@@ -231,10 +231,12 @@ once that ADR is Accepted. They never go through MWAA or S3 raw.
 - Do not introduce AWS services that are outside the documented scope unless a concrete requirement justifies them.
 - Prefer S3, IAM, MWAA, VPC/networking, CloudWatch Logs, Secrets Manager, and AWS Budgets as the essential AWS footprint.
 - KMS, SNS, EventBridge, and CloudTrail are optional only when there is a demonstrated need.
-- Redshift, Glue, EMR, Athena, Kinesis, Lambda, DynamoDB, ECR, ECS, and RDS are out of scope for general workloads.
-  Kinesis, ECS/Fargate, ECR and Firehose stay out of scope until their ADRs are Accepted: Kinesis and the
-  Structured Streaming path need ADR-008, the producer runtime needs ADR-010, and Firehose needs a later accepted ADR.
+- Redshift, Glue, EMR, Athena, Lambda, DynamoDB and RDS are out of scope for general workloads.
   (Consequence: Terraform state locking must not use DynamoDB. See "Terraform conventions".)
+- Kinesis, ECS/Fargate and ECR are allowed only inside `infra/terraform/aws/streaming`, applied and destroyed
+  manually (ADR-008 and ADR-010, Accepted 2026-11-12). They never belong to the persistent or ephemeral stack
+  and are never created by CI.
+- Firehose stays out of scope until a later accepted ADR.
 - Secrets and credentials must never be committed to Git. Use AWS Secrets Manager or the appropriate runtime secret mechanism.
 - GitHub authentication to AWS should use OIDC. Do not add long-lived AWS access keys to GitHub Actions.
 - Keep Fivetran optional so the platform remains functional without it if cost or plan constraints make it unavailable.
@@ -265,7 +267,7 @@ cloud-data-platform/
 │       ├── aws/
 │       │   ├── persistent/     # S3 raw + DAG buckets, IAM, Secrets Manager, Budgets
 │       │   ├── ephemeral/      # VPC/NAT, MWAA, CloudWatch log config for MWAA
-│       │   └── streaming/      # planned, P8b, not created (Kinesis + ECS producers, ADR-008/010 Proposed)
+│       │   └── streaming/      # P4c: Kinesis + ECR + ECS Fargate producers (ADR-008/010), applied/destroyed manually
 │       └── databricks/
 ├── docs/
 │   ├── decisions/              # ADRs
@@ -568,7 +570,8 @@ Data quality is a first-class output of the platform, not an afterthought.
   estimated cost, and the exact destroy command. Creation and deletion take time that is also billed; account for it.
 - Databricks SQL Warehouse: smallest size, short auto-stop, no leaving it running between sessions.
 - Streaming producers (ECS Fargate) and Kinesis are always-on and are not covered by the batch budget guardrail;
-  their compute and budget model is open (ADR-011, Proposed). Do not invent a monthly cap; Afonso sets it.
+  their compute and budget model is decided in ADR-011 (Accepted 2026-11-12). Do not invent a monthly cap;
+  Afonso sets it after a measured window.
 - AWS Budgets and alerts must exist before the first billable apply, and be created in the persistent stack once
   Terraform manages them.
 - After a window, verify nothing is left running (console or Cost Explorer) and say so in the PR.

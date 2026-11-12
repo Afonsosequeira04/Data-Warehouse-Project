@@ -41,7 +41,7 @@ Notion Plan - https://app.notion.com/p/NOTION_PROJECT_PLAN-a0545b08c0b682c9adac8
 | **GDACS** (disaster alerts) | RSS/API polling | Polling | Container polling loop → Kinesis → Databricks Streaming → Bronze (ADR-008) |
 | **Supabase PostgreSQL** | Fivetran connector (PostgreSQL) | Managed sync | Fivetran → Databricks (schema: raw_fivetran) |
 
-Streaming and polling ingestion is proposed in ADR-008; the producers' runtime is proposed in ADR-010. Details and status per source: `docs/data-sources.md`.
+Streaming and polling ingestion is decided in ADR-008; the producers' runtime is decided in ADR-010 (both accepted 2026-11-12). Details and status per source: `docs/data-sources.md`.
 
 ## Data Layers
 
@@ -101,7 +101,7 @@ Merge to `main` never creates the ephemeral MWAA stack or the streaming stack; b
 
 MWAA and the Databricks SQL Warehouse are the most expensive batch components. An AWS Budget is configured ($10/month guardrail with alerts at 50%, 80%, 100% actual and 100% forecasted); shut resources down when not in use.
 
-The streaming and large-volume extensions are not bound by the $10/month guardrail or the Databricks Free Edition limits; their compute and budget model is proposed in ADR-011 and the cap is to be set by Afonso.
+The streaming and large-volume extensions are not bound by the $10/month guardrail or the Databricks Free Edition limits; their compute and budget model is decided in ADR-011 and the cap is to be set by Afonso after a measured window.
 
 ## License
 

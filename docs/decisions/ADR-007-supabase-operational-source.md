@@ -180,7 +180,7 @@ The Supabase project is a manual prerequisite (create project, create schema `ma
 - ADR-001: Bronze loading (API path)
 - ADR-003: dbt runner (both paths converge at dbt)
 - ADR-005: Amazon RDS PostgreSQL as the operational source for Fivetran (superseded)
-- ADR-008: Streaming ingestion path (proposed)
+- ADR-008: Streaming ingestion path (accepted 2026-11-12)
 - P8: Fivetran ingestion path
 - docs/data-sources.md: macro_watchlist_db source definition
 - docs/business-questions.md: BQ-001, BQ-003 require this source
