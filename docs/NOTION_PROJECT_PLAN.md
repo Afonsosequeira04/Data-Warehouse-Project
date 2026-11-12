@@ -47,7 +47,7 @@ never touch. See `AGENTS.md` (D-001 to D-006) for the full list.
 | P6 | Data quality + quarantine | Rejected records visible and explained |
 | P7 | daily_pipeline | Daily MWAA DAG for FIRMS ingestion, Fivetran trigger/wait, Bronze load, dbt build and dbt test |
 | P8 | Fivetran ingestion path | Managed sync of Supabase `watch_region` and `alert_rule` into Databricks (re-scoped by ADR-012) |
-| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Databricks Structured Streaming (blocked until ADR-008, ADR-010 and ADR-011 are Accepted) |
+| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Databricks Structured Streaming (ADR-008, ADR-010 and ADR-011 accepted 2026-11-12) |
 | P9 | CI/CD with OIDC | PR checks and merge-to-main deployment (persistent stack only) |
 | P10 | AI/BI dashboards | Hazard, maritime and data-quality dashboards |
 | P11 | Hardening | Security, cost, idempotency, docs, evidence |
@@ -586,7 +586,7 @@ The Supabase project is a manual prerequisite; the AWS persistent stack only hol
 # 9b. P8b - AISstream scale-out
 
 **Goal:** add AISstream to the always-on foundation built in P4c, as a regular phase of the portfolio (not
-optional). Blocked until ADR-008, ADR-010 and ADR-011 are Accepted.
+optional). ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12.
 
 ```
 AISstream (WebSocket)

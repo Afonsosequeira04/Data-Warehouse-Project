@@ -57,7 +57,7 @@ Everything marked **"To verify in spike"** is unknown today. Each source gets on
 | **Destination** | Bronze: `<catalog>.bronze.stream_ais_vessel_positions` (name proposed in ADR-008); Silver/Gold via dbt incremental |
 | **Business Questions** | BQ-001 (supporting); BQ-002 (supporting); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P8b (high-volume scale-out). Streaming path only; blocked until ADR-008, ADR-010 and ADR-011 are Accepted. Volume control matters: the spike must document feed filtering and the producer's bounded window. Terms and licence to be captured in the spike. |
+| **Notes** | Built in P8b (high-volume scale-out). Streaming path only; ADR-008, ADR-010 and ADR-011 accepted on 2026-11-12. Volume control matters: the spike must document feed filtering and the producer's bounded window. Terms and licence to be captured in the spike. |
 
 ---
 
