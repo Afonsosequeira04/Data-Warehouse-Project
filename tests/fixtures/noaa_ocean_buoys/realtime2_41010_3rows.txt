@@ -1,0 +1,5 @@
+#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE
+#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC  nmi  hPa    ft
+2026 11 12 09 20 240  6.0  7.0   1.0     5   4.5 266 1010.0  25.3  27.4  21.8   MM   MM    MM
+2026 11 12 09 10 230  6.0  8.0   1.0    MM   4.5 266 1010.0  25.3  27.5  22.1   MM   MM    MM
+2026 11 12 09 00 220  6.0  8.0    MM    MM    MM  MM 1010.1  25.3  27.4  22.2   MM -1.5    MM

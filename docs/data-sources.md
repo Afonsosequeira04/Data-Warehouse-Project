@@ -148,19 +148,33 @@ USGS products are, for the most part, in the public domain. Verbatim from the AP
 | **Mode** | Polling |
 | **Type** | HTTP polling feed (always-on) |
 | **Owner/Provider** | NOAA |
-| **Endpoint** | To verify in spike |
-| **Authentication** | To verify in spike |
-| **Rate Limits** | To verify in spike |
-| **Response Format** | To verify in spike |
-| **Expected Volume** | To verify in spike |
-| **Data Grain** | To verify in spike (expected: one observation per station and timestamp) |
-| **Polling interval** | To verify in spike |
-| **History available for initial backfill** | To verify in spike |
+| **Endpoint** | Latest observation for every reporting station: `https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt`. Per-station real-time file for the current year: `https://www.ndbc.noaa.gov/data/realtime2/<STATION>.txt`. Station metadata: `https://www.ndbc.noaa.gov/activestations.xml`. History: `https://www.ndbc.noaa.gov/data/historical/stdmet/<STATION>h<YYYY>.txt.gz` (verified 2026-11-12) |
+| **Authentication** | None: no key, token or account, plain HTTPS GET (verified 2026-11-12) |
+| **Rate Limits** | No numeric limit is published on the NDBC pages checked; the producer makes 144 requests per day at a 10-minute poll, one request per poll (verified 2026-11-12) |
+| **Response Format** | Plain text, `text/plain; charset=ISO-8859-1`, two `#` header lines (names, then units), then fixed-width rows that are safely splittable on whitespace. `latest_obs.txt` columns: `STN LAT LON YYYY MM DD hh mm WDIR WSPD GST WVHT DPD APD MWD PRES PTDY ATMP WTMP DEWP VIS TIDE`; `realtime2` has the same fields with `YY` instead of `STN`, since the station is in the URL. Missing values are the literal `MM`, never an empty field and never zero; `TIDE` is `MM` at offshore buoys. Units: wind m/s, wave height m, periods s, pressure hPa, temperature degC, visibility nmi, tide ft. `activestations.xml` is XML with `station` elements carrying `id`, `lat`, `lon`, `elev`, `name`, `owner`, `pgm`, `type`, `met`, `currents`, `waterquality`, `dart` (verified 2026-11-12) |
+| **Expected Volume** | `latest_obs.txt` was 99 841 bytes with 837 stations reporting, spread over 31 distinct timestamps because stations report at different cadences. 524 stations reported `WVHT`, 598 reported `PRES` and 459 reported both. `activestations.xml` was 273 696 bytes with 1 357 stations; `realtime2/41010.txt` was 600 190 bytes (a whole year of 10-minute rows). Publishing the snapshot would be 837 rows per poll (~120 000 rows/day), so the producer publishes only the configured watch stations (verified 2026-11-12) |
+| **Data Grain** | One observation per station per timestamp. Every row carries its own `YYYY MM DD hh mm`, and stations mix 10-minute and hourly reporting in the same snapshot |
+| **Polling interval** | Every 10 minutes, one request for the whole snapshot. Measured snapshot refresh: fetched seven times at 60-second intervals, the body changed once in six minutes (newest observation `10:05` to `10:10`), so the file is rebuilt on a roughly 5-minute cycle and a 10-minute poll neither misses a rebuild nor repeats one (verified 2026-11-12) |
+| **Deduplication key** | (`station`, `timestamp`). The snapshot repeats a station's last observation until it reports again, so the same row arrives in consecutive polls; Bronze keeps every message and Silver deduplicates on that key (verified 2026-11-12) |
+| **History available for initial backfill** | Yes, per station and per year: `data/historical/stdmet/<STATION>h<YYYY>.txt.gz` returned HTTP 206 for a range request, and `realtime2/<STATION>.txt` holds the current calendar year at a 10-minute cadence (verified 2026-11-12) |
+| **Station set** | A bounded watch list in configuration, restricted to stations that actually report the measurements the business questions need (wave height or atmospheric pressure). Candidate stations must be checked against `latest_obs.txt`/`activestations.xml`, not assumed: only 459 of 837 reporting stations had both `WVHT` and `PRES`. `activestations.xml` supplies station identity and coordinates. The exact default list is fixed with the producer code, not in this spike |
+| **Missing and null values** | Everything missing is the literal `MM`; the producer must publish it as null, never as zero, and must not drop a row because one measurement is missing (verified 2026-11-12) |
 | **Raw S3 Path Pattern** | Not applicable — Kinesis path; first persistent copy is Bronze. Rejected messages: `s3://<bucket>/quarantine/stream/noaa_ocean_buoys/` |
-| **Destination** | Bronze: `<catalog>.bronze.stream_noaa_ocean_buoys` (name proposed in ADR-008) |
+| **Destination** | Bronze: `<catalog>.bronze.stream_noaa_ocean_buoys` (name per ADR-008) |
 | **Business Questions** | BQ-002 (primary); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. The spike must confirm which station set and which measurements (wave height, atmospheric pressure) are available, their update cadence, the polling interval and the history available for backfill. |
+| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. Measurements used: wave height (`WVHT`), dominant and average wave period, atmospheric pressure (`PRES`) and pressure tendency, plus wind, air and water temperature as context. Fixtures: `tests/fixtures/noaa_ocean_buoys/`. |
+
+### Licence (verified 2026-11-12)
+
+NDBC is part of the National Weather Service, and the NWS states that its data are in the public domain. Verbatim
+from [weather.gov/disclaimer](https://www.weather.gov/disclaimer):
+
+- "The information on National Weather Service (NWS) Web pages are in the public domain, unless specifically noted otherwise, and may be used without charge for any lawful purpose so long as you do not: 1) claim it is your own (e.g., by claiming copyright for NWS information -- see below), 2) use it in a manner that implies an endorsement or affiliation with NOAA/NWS, or 3) modify its content and then present it as official government material."
+- "The use of the NWS name ("National Weather Service") and/or visual identifier are protected under trademark law and may not be used without permission from the NWS."
+
+The platform therefore attributes NOAA/NDBC, does not present derived products as official NOAA output, and does not use
+the NWS name or logo to identify its own material.
 
 ---
 
