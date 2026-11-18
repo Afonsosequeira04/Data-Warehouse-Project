@@ -55,12 +55,24 @@ keeps the volume proportional to that list instead of to the size of the network
 
 - `realtime2/41010.txt` rows are 10 minutes apart; `latest_obs.txt` mixes stations that report every 10 minutes
   with stations that report hourly, and every row carries its own timestamp.
-- Snapshot refresh, measured by fetching `latest_obs.txt` seven times 60 seconds apart
-  (10:16:45Z-10:22:47Z): the body was byte-identical in samples 0-3, changed once at sample 4 (md5 `e8b1db56` to
-  `c0896d05`, same 99 841 bytes and same 837 rows) and stayed identical through sample 6. At that same moment the
-  newest observation timestamp moved from `2026 11 12 10 05` to `2026 11 12 10 10`. The file is therefore rebuilt
-  on a roughly five-minute cycle, which is faster than the 10-minute polling interval proposed for the producer,
-  so a poll does not miss a rebuild and does not see the same snapshot twice in a row.
+- Snapshot refresh was measured twice, and the two measurements are deliberately kept apart from any claim about a
+  fixed cycle.
+  - 2026-11-12, seven fetches 60 seconds apart (10:16:45Z-10:22:47Z): the body was byte-identical in samples 0-3,
+    changed once at sample 4 (md5 `e8b1db56` to `c0896d05`, same 99 841 bytes and same 837 rows) and stayed
+    identical through sample 6. At that moment the newest observation timestamp moved from `2026 11 12 10 05` to
+    `2026 11 12 10 10`. One change in six minutes shows the file is rebuilt at least that often; it does not show
+    the length of the cycle.
+  - 2026-11-18, seventeen fetches about 60 seconds apart (03:23:17Z-03:43:51Z): four distinct bodies, first seen at
+    03:23:17Z, 03:24:17Z, 03:37:49Z and 03:43:51Z. The changes came 1, 13.5 and 6 minutes after the previous one, and
+    the 03:37:49Z change kept the same 803 rows and the same newest observation timestamp (`03:25`) while the bytes
+    changed (`593fe7f6` to `92a1021f`).
+  - Conclusion: the snapshot is regenerated every few minutes with no published schedule, and the interval between
+    changes observed so far ranges from one to thirteen minutes. A fixed cycle cannot be derived from this, and the
+    earlier "roughly five-minute cycle" wording was wrong.
+- What the poll interval actually controls: `latest_obs.txt` is a full snapshot, not a delta, so a poll that comes
+  late still sees every row (a station's row stays until it reports again). A 5-minute interval means at most five
+  minutes of latency and 288 requests per day; a 10-minute interval means at most ten minutes of latency and 144
+  requests per day, with no loss of rows either way. The interval is fixed with the producer.
 - History: `realtime2` covers the current calendar year per station; the archive at
   `data/historical/stdmet/<STATION>h<YYYY>.txt.gz` returned HTTP 206 for a range request, so per-station, per-year
   history is available for backfill.
