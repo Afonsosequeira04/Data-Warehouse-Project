@@ -204,17 +204,25 @@ the NWS name or logo to identify its own material.
 
 ### Licence and attribution (verified 2026-11-18)
 
-GDACS is a cooperation framework of UN OCHA/UNOSAT and the European Commission (JRC and ECHO). The feed itself
-declares `public domain`, while the per-item resource metadata and the Commission's legal notice point at CC BY 4.0;
-the safest reading is attribution-required reuse, which is what the platform does. Recorded verbatim:
+GDACS is a cooperation framework of UN OCHA/UNOSAT and the European Commission (JRC and ECHO). The RSS channel
+declares `public domain`, while the per-item resource metadata and the Commission's legal notice point at CC BY 4.0.
+The platform **treats GDACS content as CC BY 4.0**, because that is the stricter of the two statements and it is the
+one attached to the actual event records. Recorded verbatim:
 
 - RSS channel: `<copyright>public domain</copyright>`.
 - Per-event resource metadata: "Copyright notice: European Union (CC BY 4.0), reuse is allowed, provided appropriate credit to GDACS is given."
 - European Commission legal notice: "Unless otherwise indicated (e.g. in individual copyright notices), content owned by the EU on this website is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence. This means that reuse is allowed, provided appropriate credit is given and changes are indicated."
 - [GDACS terms of use](https://www.gdacs.org/About/termofuse.aspx): "GDACS notifications in the case of earthquakes, tsunamis and tropical cyclones are automatic, produced by algorithms and not reviewed by human experts before being issued. They may be subject to uncertainties and errors." and "GDACS services are not meant to substitute nor to override any official information or alert message from local or national disaster management authorities."
 
-Consequences for the platform: credit GDACS and the European Union in the README and dashboards, mark derived values
-as derived, and never present a GDACS-derived alert as an official warning.
+**Attribution string the platform uses**, in the README, the dashboards and any published output that shows this data:
+
+> Disaster alert data: GDACS (Global Disaster Alert and Coordination System), a cooperation framework of UN OCHA/UNOSAT
+> and the European Commission (JRC and ECHO). © European Union, CC BY 4.0. Modifications: records are parsed,
+> normalized, deduplicated and joined with other sources by this project; alert levels shown are the source's own.
+
+Consequences for the platform: credit GDACS and the European Union wherever the data is shown, state that the values
+were modified by this project, mark derived values as derived, and never present a GDACS-derived alert as an official
+warning.
 
 ---
 
