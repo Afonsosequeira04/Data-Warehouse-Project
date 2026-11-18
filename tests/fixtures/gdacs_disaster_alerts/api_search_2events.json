@@ -1,0 +1,187 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "bbox": [
+        86.9,
+        13.0,
+        86.9,
+        13.0
+      ],
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          86.9,
+          13.0
+        ]
+      },
+      "properties": {
+        "eventtype": "TC",
+        "eventid": 1001351,
+        "episodeid": 6,
+        "eventname": "AKVAN-26",
+        "glide": "",
+        "name": "Tropical Cyclone AKVAN-26",
+        "description": "Tropical Cyclone AKVAN-26",
+        "htmldescription": "Orange Tropical Cyclone AKVAN-26 in India from: 16 Nov 2026  to: 18 Nov 2026 .",
+        "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/TC.png",
+        "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/TC.png",
+        "url": {
+          "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001351&episodeid=6",
+          "report": "https://www.gdacs.org/report.aspx?eventid=1001351&episodeid=6&eventtype=TC",
+          "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001351"
+        },
+        "alertlevel": "Orange",
+        "alertscore": 2,
+        "episodealertlevel": "Orange",
+        "episodealertscore": 2.0,
+        "istemporary": "false",
+        "iscurrent": "true",
+        "country": "India",
+        "fromdate": "2026-11-16T18:00:00",
+        "todate": "2026-11-18T00:00:00",
+        "datemodified": "2026-11-18T01:51:24",
+        "iso3": "IND",
+        "source": "JTWC",
+        "sourceid": "",
+        "polygonlabel": "Centroid",
+        "Class": "Point_Centroid",
+        "countryonland": "",
+        "affectedcountries": [
+          {
+            "iso2": "IN",
+            "iso3": "IND",
+            "countryname": "India"
+          }
+        ],
+        "severitydata": {
+          "severity": 83.3328,
+          "severitytext": "Tropical Storm (maximum wind speed of 83 km/h)",
+          "severityunit": "km/h"
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "bbox": [
+        39.5,
+        6.5,
+        39.5,
+        6.5
+      ],
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          39.5,
+          6.5
+        ]
+      },
+      "properties": {
+        "eventtype": "DR",
+        "eventid": 1027450,
+        "episodeid": 14,
+        "eventname": "East Africa, Central Sahel-2026",
+        "glide": "DR-2026-000117-ETH",
+        "name": "Drought in Burundi, Democratic Republic of Congo, Central African Republic, Cameroon, Eritrea, Ethiopia, Kenya, Rwanda, Sudan, South Sudan, Chad, Tanzania, Uganda",
+        "description": "Drought in Burundi, Democratic Republic of Congo, Central African Republic, Cameroon, Eritrea, Ethiopia, Kenya, Rwanda, Sudan, South Sudan, Chad, Tanzania, Uganda",
+        "htmldescription": "Orange Drought in Burundi, Democratic Republic of Congo, Central African Republic, Cameroon, Eritrea, Ethiopia, Kenya, Rwanda, Sudan, South Sudan, Chad, Tanzania, Uganda from: 21 May 2026  to: 17 Nov 2026 .",
+        "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/DR.png",
+        "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/DR.png",
+        "url": {
+          "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=DR&eventid=1027450&episodeid=14",
+          "report": "https://www.gdacs.org/report.aspx?eventid=1027450&episodeid=14&eventtype=DR",
+          "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=DR&eventid=1027450"
+        },
+        "alertlevel": "Orange",
+        "alertscore": 2,
+        "episodealertlevel": "Orange",
+        "episodealertscore": 1.5,
+        "istemporary": "false",
+        "iscurrent": "false",
+        "country": "Burundi, Democratic Republic of Congo, Central African Republic, Cameroon, Eritrea, Ethiopia, Kenya, Rwanda, Sudan, South Sudan, Chad, Tanzania, Uganda",
+        "fromdate": "2026-05-21T00:00:00",
+        "todate": "2026-11-17T10:56:18",
+        "datemodified": "2026-11-17T10:56:18",
+        "iso3": "BDI",
+        "source": "GDO",
+        "sourceid": "",
+        "polygonlabel": "Centroid",
+        "Class": "Point_Centroid",
+        "affectedcountries": [
+          {
+            "iso2": "BI",
+            "iso3": "BDI",
+            "countryname": "Burundi"
+          },
+          {
+            "iso2": "CD",
+            "iso3": "COD",
+            "countryname": "Democratic Republic of Congo"
+          },
+          {
+            "iso2": "CF",
+            "iso3": "CAF",
+            "countryname": "Central African Republic"
+          },
+          {
+            "iso2": "CM",
+            "iso3": "CMR",
+            "countryname": "Cameroon"
+          },
+          {
+            "iso2": "ER",
+            "iso3": "ERI",
+            "countryname": "Eritrea"
+          },
+          {
+            "iso2": "ET",
+            "iso3": "ETH",
+            "countryname": "Ethiopia"
+          },
+          {
+            "iso2": "KE",
+            "iso3": "KEN",
+            "countryname": "Kenya"
+          },
+          {
+            "iso2": "RW",
+            "iso3": "RWA",
+            "countryname": "Rwanda"
+          },
+          {
+            "iso2": "SD",
+            "iso3": "SDN",
+            "countryname": "Sudan"
+          },
+          {
+            "iso2": "SS",
+            "iso3": "SSD",
+            "countryname": "South Sudan"
+          },
+          {
+            "iso2": "TD",
+            "iso3": "TCD",
+            "countryname": "Chad"
+          },
+          {
+            "iso2": "TZ",
+            "iso3": "TZA",
+            "countryname": "Tanzania"
+          },
+          {
+            "iso2": "UG",
+            "iso3": "UGA",
+            "countryname": "Uganda"
+          }
+        ],
+        "severitydata": {
+          "severity": 1435673.0,
+          "severitytext": "Medium impact for agricultural drought in 1435673 km2",
+          "severityunit": "km2"
+        }
+      }
+    }
+  ],
+  "bbox": null
+}

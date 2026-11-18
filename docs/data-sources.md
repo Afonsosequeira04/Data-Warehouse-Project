@@ -186,19 +186,35 @@ the NWS name or logo to identify its own material.
 | **Mode** | Polling |
 | **Type** | RSS / API polling (always-on) |
 | **Owner/Provider** | GDACS (Global Disaster Alert and Coordination System) |
-| **Endpoint** | To verify in spike |
-| **Authentication** | To verify in spike |
-| **Rate Limits** | To verify in spike |
-| **Response Format** | To verify in spike |
-| **Expected Volume** | To verify in spike |
-| **Data Grain** | To verify in spike (expected: one disaster event per item, updated over its lifetime) |
-| **Polling interval** | To verify in spike |
-| **History available for initial backfill** | To verify in spike |
+| **Endpoint** | Alert feed (RSS 2.0): `https://www.gdacs.org/xml/rss.xml`. Event list API: `https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH`. Single-event detail: `.../geteventdata?eventtype=<TYPE>&eventid=<ID>` and `.../getepisodedata?eventtype=<TYPE>&eventid=<ID>&episodeid=<EP>`. The producer uses the RSS; the API is used only to look at one event (verified 2026-11-18) |
+| **Authentication** | None: no key, token or account (verified 2026-11-18) |
+| **Rate Limits** | No numeric limit is published on the pages checked. The feed is a static file rebuilt on a fixed cycle and it answers conditional requests (`If-None-Match` returned HTTP 304 with an empty body), so the producer polls with conditional GET and pays only headers when nothing changed: 288 requests per day at a 5-minute poll, most of them 304 (verified 2026-11-18) |
+| **Response Format** | RSS 2.0 XML with `dc`, `geo`, `gdacs`, `glide`, `georss` and `atom` namespaces. Channel metadata plus three build comments (`Records number`, `Start`, `End`). One `<item>` per event with `title`, `description`, `link`, `pubDate`, `guid` (`<eventtype><eventid>`, not a permalink), `geo:Point`, `gdacs:bbox`, `gdacs:cap`, `gdacs:icon`, `gdacs:dateadded`, `gdacs:datemodified`, `gdacs:iscurrent`, `gdacs:fromdate`, `gdacs:todate`, `gdacs:version`, `gdacs:eventtype`, `gdacs:alertlevel`, `gdacs:alertscore`, `gdacs:episodeid`, `gdacs:episodealertlevel`, `gdacs:episodealertscore`, `gdacs:eventname`, `gdacs:severity` (with `unit` and `value`), `gdacs:population`, `gdacs:iso3`, `gdacs:country`, `gdacs:glide` and a `gdacs:resources` block holding one `event_rss` entry. Event types: `EQ`, `TC`, `FL`, `WF`, `DR`, `VO` (verified 2026-11-18) |
+| **Expected Volume** | RSS body 719 465 bytes with 235 items on 2026-11-18, and 889 669 bytes with 291 items on 2026-11-12: about 3 KB per item, and an item count that follows how many events changed recently rather than a fixed size. The feed is a rolling window of events modified in the last few days (`datemodified` 2026-11-14 to 2026-11-18 in the second capture), not a catalogue. The API list returned 83 features (120 273 bytes) by default and exactly 100 with all alert levels (verified 2026-11-18) |
+| **Data Grain** | One item per event, carrying its current episode: 235 items and 235 distinct `eventid`. The identity is (`eventtype`, `eventid`, `episodeid`); `version` counts revisions of that event record and `datemodified` dates the last one |
+| **Polling interval** | Every 5 minutes with conditional GET. The feed itself is rebuilt about every 20 minutes (builds at 02:45:03 and 03:05:01 GMT on 2026-11-18), so a 5-minute poll sees each build within five minutes of publication and a poll inside an unchanged build returns 304 (verified 2026-11-18) |
+| **Deduplication key** | (`eventtype`, `eventid`, `episodeid`), keeping the row with the highest `version` / latest `datemodified`. Bronze keeps every poll result; Silver deduplicates on that key and keeps the alert-level changes, so an event that escalates from Green to Orange to Red is a fact with history, not a rewritten row (verified 2026-11-18) |
+| **History available for initial backfill** | No bulk history. The event list API is capped at 100 features and does not paginate (`limit`, `page` and `offset` are ignored, and `page=2` repeats page 1), and `fromdate`/`todate` select events whose period overlaps the window, so a 2020-01 window returned 100 features including events starting in 2018. Per-event history does exist through `geteventdata` (an `episodes` array) and `getepisodedata`, plus a CAP archive link, but it needs an event id from somewhere else. Backfill is therefore limited to the events still inside the RSS window (verified 2026-11-18) |
+| **How an event update appears** | The event keeps `eventtype` and `eventid`; an update arrives as a new `episodeid`, a higher `gdacs:version` and a later `gdacs:datemodified`, while `gdacs:dateadded` stays at creation time. Evidence: tropical cyclone `AKVAN-26` (`TC` / `1001351`) was `version` 6, `episodeid` 6, added 2026-11-16T20:06:39Z and modified 2026-11-18T01:51:24Z, and `geteventdata` listed six episodes; earthquake `1577901` went from `dateadded` 02:22:56Z to `datemodified` 02:42:22Z with `version` 1 and two episodes (verified 2026-11-18) |
 | **Raw S3 Path Pattern** | Not applicable — Kinesis path; first persistent copy is Bronze. Rejected messages: `s3://<bucket>/quarantine/stream/gdacs_disaster_alerts/` |
-| **Destination** | Bronze: `<catalog>.bronze.stream_gdacs_disaster_alerts` (name proposed in ADR-008) |
+| **Destination** | Bronze: `<catalog>.bronze.stream_gdacs_disaster_alerts` (name per ADR-008) |
 | **Business Questions** | BQ-005 (primary) |
 | **Status** | Selected |
-| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. The spike must decide RSS or API, record the polling interval and the history available for backfill, and record how event updates (same event, new alert level) appear so Silver can keep history without duplicating events. |
+| **Notes** | Built in P4c. ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12. **RSS rather than the API**: the RSS carries every alert level (230 Green, 5 Orange, no Red at capture) with no cap, while the API returns only Orange and Red by default and truncates at 100 features with no pagination, which would silently lose events. Order inside the feed is roughly newest first but not strictly sorted (120 breaks in 235 items), so the producer must not rely on item order, and `gdacs:iscurrent` is `false` on 46 of 235 items, so ended events must not be dropped. Fixtures: `tests/fixtures/gdacs_disaster_alerts/`. |
+
+### Licence and attribution (verified 2026-11-18)
+
+GDACS is a cooperation framework of UN OCHA/UNOSAT and the European Commission (JRC and ECHO). The feed itself
+declares `public domain`, while the per-item resource metadata and the Commission's legal notice point at CC BY 4.0;
+the safest reading is attribution-required reuse, which is what the platform does. Recorded verbatim:
+
+- RSS channel: `<copyright>public domain</copyright>`.
+- Per-event resource metadata: "Copyright notice: European Union (CC BY 4.0), reuse is allowed, provided appropriate credit to GDACS is given."
+- European Commission legal notice: "Unless otherwise indicated (e.g. in individual copyright notices), content owned by the EU on this website is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence. This means that reuse is allowed, provided appropriate credit is given and changes are indicated."
+- [GDACS terms of use](https://www.gdacs.org/About/termofuse.aspx): "GDACS notifications in the case of earthquakes, tsunamis and tropical cyclones are automatic, produced by algorithms and not reviewed by human experts before being issued. They may be subject to uncertainties and errors." and "GDACS services are not meant to substitute nor to override any official information or alert message from local or national disaster management authorities."
+
+Consequences for the platform: credit GDACS and the European Union in the README and dashboards, mark derived values
+as derived, and never present a GDACS-derived alert as an official warning.
 
 ---
 
