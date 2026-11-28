@@ -71,7 +71,10 @@ keeps the volume proportional to that list instead of to the size of the network
     earlier "roughly five-minute cycle" wording was wrong.
 - What the poll interval actually controls: `latest_obs.txt` is a full snapshot, not a delta, so a poll that comes
   late still sees every row (a station's row stays until it reports again). The interval is **fixed at 5 minutes**:
-  at most five minutes of latency and 288 requests per day, and no row can be lost by polling too slowly.
+  288 requests per day and at most five minutes of polling latency, on top of the snapshot's own publish lag, which
+  was measured at about 30 minutes against `realtime2` on 2026-11-28. The snapshot also rewrites a row in place: the
+  same `(station, timestamp)` can arrive first with `MM` and later with a value (`46059` at `13:50`), which is why
+  the producer compares a hash of the values and the Silver rule keeps the newest `ingested_at` per key.
 - History: `realtime2` covers the current calendar year per station; the archive at
   `data/historical/stdmet/<STATION>h<YYYY>.txt.gz` returned HTTP 206 for a range request, so per-station, per-year
   history is available for backfill.

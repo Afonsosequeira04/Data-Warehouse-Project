@@ -102,6 +102,13 @@ the item count follows how many events were touched in the last few days.
   `<!--Start-->` 03:05:01 GMT (file `Last-Modified` 03:06:16), 20 minutes apart and each taking 50-75 seconds to
   appear. Two observations establish the gap between those two builds only; they do not establish a fixed cycle, and
   the feed must be treated as "rebuilt every few minutes, exact cycle unknown".
+- A second measurement on 2026-11-28 (22 samples at 60-second intervals, 14:04:49Z-14:26:16Z) saw three rebuilds at
+  14:05:52Z, 14:16:09Z and 14:26:16Z, about 10 minutes apart, with HTTP 304 in between. Only the 14:16 build changed
+  content (170 to 172 items, 521 127 to 527 275 bytes) and `max(datemodified)` stayed at
+  `Wed, 25 Nov 2026 20:24:57 GMT` across all three, so neither the build time nor the maximum `datemodified` can
+  stand in for "the content changed". The two measurements (20 minutes and 10 minutes apart) do not establish a
+  fixed cycle; they show that the interval itself varies, which is why the producer compares per-item state and not
+  the feed timestamps.
 - A ten-sample window at 60-second intervals (02:52:07Z-03:01:16Z) saw no rebuild at all: identical body, same
   `pubDate` and same `Records number` in all ten samples. That is consistent with a build interval longer than nine
   minutes, and inconsistent with a rebuild on every poll.
