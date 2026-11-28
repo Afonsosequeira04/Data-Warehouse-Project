@@ -98,13 +98,14 @@ the item count follows how many events were touched in the last few days.
 
 ## Refresh and caching (measured)
 
-- The feed is rebuilt on a fixed cycle of about 20 minutes and served as a static file. Two builds observed on
-  2026-11-18: `<!--Start-->` 02:45:03 GMT (file `Last-Modified` 02:45:54) and `<!--Start-->` 03:05:01 GMT (file
-  `Last-Modified` 03:06:16), which is consistent with builds at :05, :25 and :45 of each hour, each taking 50-75
-  seconds to appear.
+- Two builds were observed on 2026-11-18: `<!--Start-->` 02:45:03 GMT (file `Last-Modified` 02:45:54) and
+  `<!--Start-->` 03:05:01 GMT (file `Last-Modified` 03:06:16), 20 minutes apart and each taking 50-75 seconds to
+  appear. Two observations establish the gap between those two builds only; they do not establish a fixed cycle, and
+  the feed must be treated as "rebuilt every few minutes, exact cycle unknown".
 - A ten-sample window at 60-second intervals (02:52:07Z-03:01:16Z) saw no rebuild at all: identical body, same
-  `pubDate` and same `Records number` in all ten samples. That is consistent with the 20-minute cycle.
-- Two consecutive builds (02:45 and 03:05) were byte-identical except for the four build timestamps
+  `pubDate` and same `Records number` in all ten samples. That is consistent with a build interval longer than nine
+  minutes, and inconsistent with a rebuild on every poll.
+- The two observed builds (02:45 and 03:05) were byte-identical except for the four build timestamps
   (`<!--Start-->`, its duplicate, `<pubDate>` and `<!--End-->`): same 235 items, same `version`, `episodeid` and
   `datemodified` per event, same 719 465 bytes. The feed is therefore regenerated whether or not an event changed,
   so `pubDate` alone says nothing about new content and the per-item triple is what must be compared.
