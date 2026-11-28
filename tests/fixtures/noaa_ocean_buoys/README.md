@@ -47,8 +47,8 @@ The trims are the only edit: rows were removed from the end, none were changed o
 | Stations reporting pressure (`PRES` != `MM`) | 598 |
 | Stations reporting both | 459 |
 
-Polling the whole snapshot and publishing every row would produce 837 rows per poll, about 120 000 rows per day
-at a 10-minute interval. The producer therefore publishes only the rows of the configured watch stations, which
+Polling the whole snapshot and publishing every row would produce 837 rows per poll, about 240 000 rows per day
+at the 5-minute interval. The producer therefore publishes only the rows of the configured watch stations, which
 keeps the volume proportional to that list instead of to the size of the network.
 
 ## Observed cadence and history
@@ -70,9 +70,8 @@ keeps the volume proportional to that list instead of to the size of the network
     changes observed so far ranges from one to thirteen minutes. A fixed cycle cannot be derived from this, and the
     earlier "roughly five-minute cycle" wording was wrong.
 - What the poll interval actually controls: `latest_obs.txt` is a full snapshot, not a delta, so a poll that comes
-  late still sees every row (a station's row stays until it reports again). A 5-minute interval means at most five
-  minutes of latency and 288 requests per day; a 10-minute interval means at most ten minutes of latency and 144
-  requests per day, with no loss of rows either way. The interval is fixed with the producer.
+  late still sees every row (a station's row stays until it reports again). The interval is **fixed at 5 minutes**:
+  at most five minutes of latency and 288 requests per day, and no row can be lost by polling too slowly.
 - History: `realtime2` covers the current calendar year per station; the archive at
   `data/historical/stdmet/<STATION>h<YYYY>.txt.gz` returned HTTP 206 for a range request, so per-station, per-year
   history is available for backfill.
