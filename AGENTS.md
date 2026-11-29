@@ -32,16 +32,17 @@ Rules for this block:
 - Never advance the phase yourself if the phase's Definition of Done (in `docs/NOTION_PROJECT_PLAN.md`) is not met.
   If it is only partly met, keep the phase and list what is missing in the PR.
 
-### Two-PR delivery (P4c only)
+### P4c delivery: one branch, one PR
 
-P4c is delivered in two pull requests instead of one:
+P4c is delivered in a single pull request, `#20` on branch `feat/p4c-always-on-foundation`. The branch already
+carries the ADRs, the source spikes and the four producers, and it keeps growing with the runtime, the streaming
+Terraform root, the Databricks job and the streaming budget.
 
-1. **PR1** — ADRs, source spikes and the producers, with no cloud resources. It has **no closing commit** and does
-   **not** change `Current phase`; it is pushed and opened for review while the phase stays in progress.
-2. **PR2** — runtime, `infra/terraform/aws/streaming`, Databricks, the streaming budget gate and the phase closing
-   commit. PR2 branches from `main` after PR1 is merged, and it is the PR that closes the phase.
-
-This exception is specific to P4c; every other phase keeps the one-phase-one-PR rule.
+- The PR is opened while the phase is in progress and stays **draft** until the work is done. It is pushed without
+  a closing commit, which is the only way this branch deviates from "the closing commit is the last commit".
+- The phase closing commit (`Current phase`, Definition of Done, §5c checkboxes) is the **last** commit of the
+  branch, and it is made only when the Definition of Done is met.
+- There is no second PR and no re-branching: Afonso makes one merge, at the end, when the phase is complete.
 
 ## Git workflow (mandatory, read first)
 
@@ -53,8 +54,8 @@ including bootstrap or docs-only work. Never commit to `main`, never push to `ma
 
 Standing authorization: applies to every phase; prompts do not need to repeat it. Run it only when the phase's
 closing commit (the "Current phase" update) exists. Otherwise do not push; report what is pending.
-Exception: P4c PR1 (producers only, no runtime) is explicitly authorized to be pushed and opened without a closing
-commit; see "Two-PR delivery (P4c only)".
+Exception: the P4c branch is pushed and its draft PR kept up to date before the closing commit, because the phase
+is delivered as one PR; see "P4c delivery: one branch, one PR".
 The repo is PUBLIC. Steps:
 1. Pre-push checks. If any fails, stop and report; do not push.
    - `git branch --show-current` is the phase branch, never `main`.
