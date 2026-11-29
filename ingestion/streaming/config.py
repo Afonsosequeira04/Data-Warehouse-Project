@@ -146,7 +146,9 @@ def _usgs_stations(value: Any, where: str) -> tuple[UsgsStation, ...]:
     for index, entry in enumerate(value):
         entry_where = f"{where}[{index}]"
         if not isinstance(entry, dict):
-            raise ConfigError(f"{entry_where} must be a table with 'id' and 'regulated'")
+            raise ConfigError(
+                f"{entry_where} must be a table with 'id' and 'regulated'"
+            )
         _reject_unknown_keys(entry, {"id", "regulated"}, entry_where)
         station_id = entry.get("id")
         if not isinstance(station_id, str) or not USGS_ID_PATTERN.match(station_id):
@@ -159,7 +161,9 @@ def _usgs_stations(value: Any, where: str) -> tuple[UsgsStation, ...]:
             raise ConfigError(
                 f"{entry_where}.regulated must be one of {sorted(REGULATION_VALUES)}"
             )
-        stations.append(UsgsStation(id=normalize_usgs_id(station_id), regulated=regulated))
+        stations.append(
+            UsgsStation(id=normalize_usgs_id(station_id), regulated=regulated)
+        )
 
     ids = [station.id for station in stations]
     duplicates = sorted({station_id for station_id in ids if ids.count(station_id) > 1})
@@ -190,13 +194,17 @@ def _parameters(value: Any, where: str) -> tuple[str, ...]:
 
 def parse_config(data: dict[str, Any]) -> StreamingConfig:
     """Validate a parsed TOML document and return the configuration."""
-    _reject_unknown_keys(data, {"emsc", "usgs", "noaa", "gdacs"}, "the configuration file")
+    _reject_unknown_keys(
+        data, {"emsc", "usgs", "noaa", "gdacs"}, "the configuration file"
+    )
 
     emsc = _table(data, "emsc")
     _reject_unknown_keys(emsc, {"url"}, "[emsc]")
 
     usgs = _table(data, "usgs")
-    _reject_unknown_keys(usgs, {"url", "interval_seconds", "parameters", "stations"}, "[usgs]")
+    _reject_unknown_keys(
+        usgs, {"url", "interval_seconds", "parameters", "stations"}, "[usgs]"
+    )
 
     noaa = _table(data, "noaa")
     _reject_unknown_keys(noaa, {"url", "interval_seconds", "stations"}, "[noaa]")
@@ -208,18 +216,24 @@ def parse_config(data: dict[str, Any]) -> StreamingConfig:
         emsc=EmcsConfig(url=_url(emsc.get("url"), "[emsc].url", "wss://")),
         usgs=UsgsConfig(
             url=_url(usgs.get("url"), "[usgs].url", "https://"),
-            interval_seconds=_interval(usgs.get("interval_seconds"), "[usgs].interval_seconds"),
+            interval_seconds=_interval(
+                usgs.get("interval_seconds"), "[usgs].interval_seconds"
+            ),
             parameters=_parameters(usgs.get("parameters"), "[usgs].parameters"),
             stations=_usgs_stations(usgs.get("stations"), "[usgs].stations"),
         ),
         noaa=NoaaConfig(
             url=_url(noaa.get("url"), "[noaa].url", "https://"),
-            interval_seconds=_interval(noaa.get("interval_seconds"), "[noaa].interval_seconds"),
+            interval_seconds=_interval(
+                noaa.get("interval_seconds"), "[noaa].interval_seconds"
+            ),
             stations=_noaa_stations(noaa.get("stations"), "[noaa].stations"),
         ),
         gdacs=GdacsConfig(
             url=_url(gdacs.get("url"), "[gdacs].url", "https://"),
-            interval_seconds=_interval(gdacs.get("interval_seconds"), "[gdacs].interval_seconds"),
+            interval_seconds=_interval(
+                gdacs.get("interval_seconds"), "[gdacs].interval_seconds"
+            ),
         ),
     )
 
@@ -246,5 +260,7 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> StreamingConfig:
     except FileNotFoundError as exc:
         raise ConfigError(f"producer configuration not found: {config_path}") from exc
     except tomllib.TOMLDecodeError as exc:
-        raise ConfigError(f"producer configuration is not valid TOML: {config_path}: {exc}") from exc
+        raise ConfigError(
+            f"producer configuration is not valid TOML: {config_path}: {exc}"
+        ) from exc
     return parse_config(data)

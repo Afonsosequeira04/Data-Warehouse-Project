@@ -44,7 +44,7 @@ def to_utc_iso(value: str) -> str:
     Sub-second precision is preserved: EMSC revisions can differ only below the
     second, and the identity depends on it.
     """
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError(f"timestamp has no timezone: {value!r}")
     return parsed.astimezone(UTC).isoformat().replace("+00:00", "Z")
@@ -65,7 +65,9 @@ def content_hash(*parts: str) -> str:
 
 
 def _require_text(value: str, name: str) -> str:
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be a string")
+    if not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
     return value
 
@@ -108,7 +110,9 @@ class Envelope:
 
     def to_json(self) -> str:
         """Serialise the envelope for the wire."""
-        return json.dumps(self.as_dict(), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        return json.dumps(
+            self.as_dict(), ensure_ascii=False, separators=(",", ":"), sort_keys=True
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,8 +136,25 @@ class RejectionRecord:
             )
         _require_text(self.detail, "detail")
         if not isinstance(self.raw_payload, str):
-            raise ValueError("raw_payload must be a string")
+            raise TypeError("raw_payload must be a string")
 
     def as_dict(self) -> dict[str, Any]:
         """Return the rejection as a JSON-serialisable dict."""
         return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedRecord:
+    """Either an envelope ready to publish or the rejection that replaced it.
+
+    Parsing a source record has exactly two outcomes, and keeping them in one
+    type makes the producers' loops free of ``try/except`` around validation
+    while still guaranteeing that a rejected record keeps its raw payload.
+    """
+
+    envelope: Envelope | None = None
+    rejection: RejectionRecord | None = None
+
+    def __post_init__(self) -> None:
+        if (self.envelope is None) == (self.rejection is None):
+            raise ValueError("exactly one of envelope or rejection must be set")

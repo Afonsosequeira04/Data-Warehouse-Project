@@ -64,7 +64,10 @@ def test_shipped_configuration_loads() -> None:
     config = load_config(DEFAULT_CONFIG_PATH)
 
     assert [station.id for station in config.usgs.stations] == list(USGS_IDS)
-    assert {station.regulated for station in config.usgs.stations} == {"true", "partial"}
+    assert {station.regulated for station in config.usgs.stations} == {
+        "true",
+        "partial",
+    }
     assert config.usgs.parameters == ("00060", "00065")
     assert config.usgs.interval_seconds == 300
     assert list(config.noaa.stations) == list(NOAA_IDS)

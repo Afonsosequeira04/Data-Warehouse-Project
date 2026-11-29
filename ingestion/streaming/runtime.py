@@ -25,7 +25,9 @@ def install_signal_handlers(stop_event: threading.Event) -> None:
     """Stop the loop cleanly on SIGINT/SIGTERM."""
 
     def handle(signum: int, _frame: object) -> None:
-        logger.info("received %s, stopping after the current poll", signal.Signals(signum).name)
+        logger.info(
+            "received %s, stopping after the current poll", signal.Signals(signum).name
+        )
         stop_event.set()
 
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -53,11 +55,13 @@ def run_polling(
         try:
             poll_once()
             failures = 0
-        except Exception:  # noqa: BLE001 - a poll failure must not kill the producer
+        except Exception:
             failures += 1
             delay = next_backoff(failures)
             logger.exception(
-                "poll failed (%s consecutive failure(s)), retrying in %.0f s", failures, delay
+                "poll failed (%s consecutive failure(s)), retrying in %.0f s",
+                failures,
+                delay,
             )
             if stop_event.wait(delay):
                 break

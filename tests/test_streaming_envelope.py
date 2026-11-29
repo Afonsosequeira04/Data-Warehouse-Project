@@ -115,7 +115,9 @@ def test_utc_now_iso_ends_with_z() -> None:
 def test_in_memory_publisher_keeps_order_and_groups_by_source() -> None:
     publisher = InMemoryPublisher()
     first = make_envelope()
-    second = make_envelope(source="noaa_ocean_buoys", payload_format="json", payload="{}")
+    second = make_envelope(
+        source="noaa_ocean_buoys", payload_format="json", payload="{}"
+    )
 
     publisher.publish([first, second])
     publisher.close()

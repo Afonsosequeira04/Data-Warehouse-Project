@@ -33,7 +33,10 @@ class FakeStopEvent:
 
     def wait(self, timeout: float | None = None) -> bool:
         self.waits.append(timeout if timeout is not None else -1.0)
-        if self._stop_after_waits is not None and len(self.waits) >= self._stop_after_waits:
+        if (
+            self._stop_after_waits is not None
+            and len(self.waits) >= self._stop_after_waits
+        ):
             self._set = True
         return self._set
 
@@ -56,7 +59,9 @@ def test_polling_loop_stops_after_the_first_interval() -> None:
     assert stop.waits == [300.0]
 
 
-def test_polling_loop_backs_off_after_failures(caplog: pytest.LogCaptureFixture) -> None:
+def test_polling_loop_backs_off_after_failures(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     attempts: list[int] = []
     stop = FakeStopEvent(stop_after_waits=3)
 
