@@ -28,6 +28,9 @@ airflow = [
 where = ["."]
 include = ["ingestion*", "orchestration*", "tests*"]
 
+[tool.setuptools.package-data]
+"ingestion.streaming" = ["*.toml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
