@@ -283,7 +283,7 @@ cloud-data-platform/
 ├── infra/
 │   └── terraform/
 │       ├── aws/
-│       │   ├── persistent/     # S3 raw + DAG buckets, IAM, Secrets Manager, Budgets
+│       │   ├── persistent/     # S3 raw + DAG + quarantine buckets, IAM, Secrets Manager, Budgets
 │       │   ├── ephemeral/      # VPC/NAT, MWAA, CloudWatch log config for MWAA
 │       │   └── streaming/      # P4c: Kinesis + Firehose + ECR + ECS Fargate producers (ADR-008/010/013), applied/destroyed manually
 │       └── databricks/
@@ -517,8 +517,10 @@ The intended schema groups are: `bronze`, `silver`, `gold`, `quarantine`, `snaps
 - Keep AWS and Databricks resources separated under `infra/terraform/aws` and `infra/terraform/databricks`.
 - Inside `aws/`, keep the persistent and ephemeral stacks as separate root modules with separate state.
 - Cross-stack values (bucket names, role ARNs) pass through outputs, data sources or explicit variables, not copy-paste.
-- Persistent stack: raw bucket (versioned, SSE-S3, public access blocked), DAG bucket, IAM, Secrets Manager entries
-  (no secret values), Budgets. Protect the raw bucket with `prevent_destroy` and no `force_destroy`.
+- Persistent stack: raw bucket (versioned, SSE-S3, public access blocked), DAG bucket, quarantine bucket, IAM,
+  Secrets Manager entries (no secret values), Budgets. Protect the raw, DAG and quarantine buckets with
+  `prevent_destroy` and no `force_destroy`. The quarantine bucket holds the records the streaming producers
+  rejected: it lives here so it survives the destroy of `aws/streaming`.
 - Ephemeral stack: VPC/subnets/NAT, MWAA environment, security groups, MWAA log configuration.
   Nothing here may hold data that must survive.
 - Prefer small, composable modules/resources over one huge Terraform file.

@@ -30,12 +30,16 @@ Measured model with the approved sizing (0.25 vCPU, 0.5 GB, one shard, public IP
 **US$0.033/hour ≈ US$0.79/day ≈ US$23.7/month** while the stack is applied and the task is running. The budget
 limit is US$6/month, so it is expected to fire during a long window; that is the guardrail working, not a fault.
 
+One bucket this stack **uses but does not create**: the quarantine bucket `<project>-quarantine-<suffix>`, owned
+by the persistent stack so rejected records outlive the destroy (see `Down`). Its cost is negligible at this
+volume and is counted by the account-wide budget, not by the streaming one.
+
 No KMS key is created: the landing bucket uses SSE-S3 and the Kinesis stream is unencrypted at rest, because the
 payloads are public hazard data and KMS is not required at project start (D-003).
 
 ## Apply order
 
-1. Persistent stack — the streaming budget only (already applied in P4c).
+1. Persistent stack — the streaming budget and the quarantine bucket (both already applied in P4c).
 2. `infra/terraform/aws/streaming` — the resources in the table above.
 3. `infra/terraform/databricks` — the read-only landing policy, the external location, the checkpoint volume and
    the paused job. It must come last because the external location validates against a bucket that has to exist.
@@ -78,8 +82,14 @@ cd ../../../..
 REPO_URL="$(cd infra/terraform/aws/streaming && terraform output -raw ecr_repository_url)"
 aws ecr get-login-password --region us-east-2 \
   | docker login --username AWS --password-stdin "${REPO_URL%%/*}"
-docker build -f ingestion/streaming/Dockerfile -t "$REPO_URL:latest" .
+docker build --platform linux/amd64 -f ingestion/streaming/Dockerfile -t "$REPO_URL:latest" .
 docker push "$REPO_URL:latest"
+
+# The task definition pins cpu_architecture = "X86_64", so the image must be
+# linux/amd64. On an Intel Mac the default build already matches; on Apple
+# Silicon the default is arm64, the task then fails at startup with an image
+# platform mismatch, and --platform above is what prevents it. Verify:
+docker image inspect "$REPO_URL:latest" --format '{{.Os}}/{{.Architecture}}'
 
 # 3. Scale the service to one task (Terraform ignores desired_count on purpose)
 CLUSTER="$(cd infra/terraform/aws/streaming && terraform output -raw ecs_cluster_name)"
@@ -105,6 +115,8 @@ aws kinesis describe-stream-summary --stream-name <project>-stream-dev-<suffix> 
   --query "StreamDescriptionSummary.[StreamStatus,RetentionPeriodHours]"
 
 aws s3 ls "s3://<project>-stream-landing-<suffix>/stream/" --recursive | head
+
+aws s3 ls "s3://<project>-quarantine-<suffix>/quarantine/stream/" --recursive | head
 
 aws logs tail "/ecs/<project>-streaming-dev-<suffix>" --follow
 ```
@@ -158,6 +170,9 @@ What survives the destroy, on purpose:
 - The Databricks external location, checkpoint volume, IAM policy and the paused job. None of them bills.
 - The checkpoints in the Unity Catalog volume, so a later apply resumes from them instead of re-reading files.
 - Bronze, which is the system of record for every message; the landing bucket is only a delivery buffer.
+- The **quarantine bucket** `<project>-quarantine-<suffix>`, owned by the persistent stack. A rejected record is
+  the evidence used to diagnose a bad payload, so it is the one S3 object this path writes that must outlive the
+  destroy. It expires objects after 90 days (`quarantine_retention_days`), far longer than the landing bucket's 7.
 
 What does not survive: the landing objects. The bucket is destroyed with the stack because a bucket that outlives
 its stack would need `prevent_destroy` in an ephemeral root and would keep billing after the phase.

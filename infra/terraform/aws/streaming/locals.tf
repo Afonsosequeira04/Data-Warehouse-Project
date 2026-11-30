@@ -3,7 +3,10 @@ locals {
   # same bucket, so the Unity Catalog external location in the Databricks root
   # validates against it again without any change. Never rename these without
   # recreating the external location.
-  landing_bucket      = "${var.project_name}-stream-landing-${var.name_suffix}"
+  landing_bucket = "${var.project_name}-stream-landing-${var.name_suffix}"
+  # The quarantine bucket belongs to the persistent stack, so a rejected record
+  # survives the destroy of this one; the default mirrors that stack's naming.
+  quarantine_bucket   = var.quarantine_bucket_name != "" ? var.quarantine_bucket_name : "${var.project_name}-quarantine-${var.name_suffix}"
   stream_name         = "${var.project_name}-stream-${var.environment}-${var.name_suffix}"
   firehose_name       = "${var.project_name}-stream-s3-${var.environment}-${var.name_suffix}"
   ecr_repository      = "${var.project_name}-streaming-producers"

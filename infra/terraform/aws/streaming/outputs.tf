@@ -52,3 +52,8 @@ output "sources" {
   description = "Sources the runtime starts and the health check expects"
   value       = local.sources
 }
+
+output "quarantine_bucket_name" {
+  description = "S3 bucket that holds records rejected by the producers (owned by the persistent stack)"
+  value       = local.quarantine_bucket
+}

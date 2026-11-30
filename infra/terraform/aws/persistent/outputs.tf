@@ -62,3 +62,13 @@ output "aws_region" {
   description = "AWS Region"
   value       = var.aws_region
 }
+
+output "quarantine_bucket_name" {
+  description = "Name of the S3 bucket that holds records rejected by the streaming producers"
+  value       = aws_s3_bucket.quarantine.id
+}
+
+output "quarantine_bucket_arn" {
+  description = "ARN of the S3 quarantine bucket"
+  value       = aws_s3_bucket.quarantine.arn
+}

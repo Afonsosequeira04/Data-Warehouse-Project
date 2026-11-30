@@ -132,8 +132,13 @@ Design points fixed by this ADR:
   Typing and normalisation stay in dbt, as in the batch path.
 - **Checkpoints and schema location.** Unity Catalog managed storage, in a dedicated volume that is never
   inside the raw external location (ADR-008, open question 2).
-- **Quarantine.** Unchanged: `quarantine/stream/<source>/` in S3 with source, batch id, rejection reason and
-  rejected-at timestamp (ADR-002).
+- **Quarantine.** Unchanged in shape: `quarantine/stream/<source>/` in S3 with source, batch id, rejection
+  reason and rejected-at timestamp (ADR-002). It does **not** live in the landing bucket: that bucket is
+  destroyed with the streaming stack and expires every object after seven days, which is exactly when a
+  quarantined record is most needed and least available. The streaming root writes to a dedicated bucket owned by
+  the persistent stack (`<project>-quarantine-<name_suffix>`, 90-day expiry, `prevent_destroy`), so a rejected
+  record outlives the destroy. The task role can only `s3:PutObject` under `quarantine/stream/`; nothing reads
+  quarantine credentials from the producer.
 - **Landing bucket lifecycle.** The landing bucket belongs to the streaming root and is destroyed with it,
   objects included. Bronze remains the system of record; the landing objects are a delivery buffer and a replay
   window, not storage that must survive a destroy. The bucket name is deterministic

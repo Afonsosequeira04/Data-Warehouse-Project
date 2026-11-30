@@ -124,6 +124,16 @@ variable "subnet_ids" {
   default     = []
 }
 
+variable "quarantine_bucket_name" {
+  description = <<-EOT
+    S3 bucket for records the producers reject. It is created by the persistent
+    stack (it must survive this stack's destroy); leave empty to derive
+    "<project>-quarantine-<name_suffix>", which is the same name that stack uses.
+  EOT
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   description = "Common tags"
   type        = map(string)

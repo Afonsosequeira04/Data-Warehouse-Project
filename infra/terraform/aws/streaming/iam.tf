@@ -118,13 +118,15 @@ data "aws_iam_policy_document" "task" {
   }
 
   statement {
-    sid    = "WriteQuarantine"
-    effect = "Allow"
-    actions = [
-      "s3:AbortMultipartUpload",
-      "s3:PutObject",
+    sid     = "WriteQuarantine"
+    effect  = "Allow"
+    actions = ["s3:PutObject"]
+    # The quarantine bucket lives in the persistent stack (it must survive the
+    # destroy of this one), so its ARN is built from the name instead of from a
+    # resource this root manages.
+    resources = [
+      "arn:${data.aws_partition.current.partition}:s3:::${local.quarantine_bucket}/quarantine/stream/*"
     ]
-    resources = ["${aws_s3_bucket.landing.arn}/quarantine/stream/*"]
   }
 }
 

@@ -46,7 +46,7 @@ resource "aws_ecs_task_definition" "producers" {
 
       environment = [
         { name = "KINESIS_STREAM_NAME", value = local.stream_name },
-        { name = "QUARANTINE_BUCKET", value = local.landing_bucket },
+        { name = "QUARANTINE_BUCKET", value = local.quarantine_bucket },
         { name = "HEALTH_FILE", value = "/tmp/producers-health.json" },
         { name = "HEALTH_EXPECTED_SOURCES", value = join(",", local.sources) },
         { name = "HEALTH_MAX_SILENCE_SECONDS", value = "900" },
