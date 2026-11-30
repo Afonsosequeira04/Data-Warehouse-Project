@@ -419,7 +419,11 @@ Then:
 - [ ] Write the producer runtime and its Terraform root; keep Kinesis, Firehose and the container out of the persistent stack.
 - [ ] Create the Kinesis stream (1 shard, 24 h retention), the Firehose delivery to the S3 landing prefix and the
       scheduled serverless Auto Loader job (ADR-013).
-- [ ] Keep the S3 landing bucket inside the streaming root, with a lifecycle rule, and destroy it with the root.
+- [ ] Use one landing prefix, `stream/year=YYYY/month=MM/day=DD/hour=HH/`, with no dynamic partitioning; the four
+      Auto Loader streams share the prefix, each with its own checkpoint, and filter on the `source` column.
+- [ ] Keep the S3 landing bucket inside the streaming root, with a deterministic name, a lifecycle rule, and
+      destroyed together with the root.
+- [ ] Create the streaming job paused, resume it after the streaming apply, and pause it before the destroy.
 - [ ] Land messages into `bronze.stream_emsc_earthquakes`, `bronze.stream_usgs_water_gauges`,
       `bronze.stream_noaa_ocean_buoys` and `bronze.stream_gdacs_disaster_alerts`.
 - [ ] Route invalid messages to `s3://<bucket>/quarantine/stream/<source>/` with source and batch context.

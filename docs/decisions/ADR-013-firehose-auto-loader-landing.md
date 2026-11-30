@@ -118,10 +118,14 @@ Design points fixed by this ADR:
   Kinesis therefore ends with a newline, so a delivered object is valid JSON Lines regardless of the Firehose
   configuration. Firehose's own `AppendDelimiterToRecord` processor is documented and remains a fallback, but
   the producer-side delimiter is the primary mechanism because it is testable without AWS.
-- **Source separation.** The `source` field already exists in the envelope. Either dynamic partitioning by
-  `source` (extra Firehose charges per GB delivered, per object and per JQ processing hour) or a single prefix
-  with the separation done in Databricks is acceptable; the choice and its cost are recorded in the
-  implementation plan before any apply.
+- **Single landing prefix, no dynamic partitioning (decided 2026-11-30).** All four sources write to the same
+  prefix layout, `s3://<landing>/stream/year=YYYY/month=MM/day=DD/hour=HH/`, and the separation by `source` is
+  done in Databricks: four Auto Loader streams, each with its own checkpoint, read the same prefix and filter on
+  the `source` column of the envelope before appending to their own table. Dynamic partitioning by `source` was
+  rejected because it adds a per-GB, per-object and per-JQ-hour charge for no analytical gain (the Bronze tables
+  already separate the sources), and because the JQ processing hour is priced per hour of processing with no
+  documented way to bound it at this volume. The Firehose buffer is the documented minimum without dynamic
+  partitioning: 60 s interval and 1 MiB size, so small volumes still deliver every minute.
 - **Bronze schema.** One table per source, `bronze.stream_<source>`, with the envelope columns
   (`source`, `message_id`, `record_key`, `source_timestamp`, `producer_id`, `ingested_at`, `payload_format`,
   `payload` as STRING) plus stream metadata (`_ingested_at`, `_source_file`, `_firehose_delivery_stream`).
@@ -130,9 +134,12 @@ Design points fixed by this ADR:
   inside the raw external location (ADR-008, open question 2).
 - **Quarantine.** Unchanged: `quarantine/stream/<source>/` in S3 with source, batch id, rejection reason and
   rejected-at timestamp (ADR-002).
-- **Landing bucket lifecycle.** The landing bucket belongs to the streaming root and is destroyed with it.
-  Bronze remains the system of record; the landing objects are a delivery buffer and a replay window, not
-  storage that must survive a destroy.
+- **Landing bucket lifecycle.** The landing bucket belongs to the streaming root and is destroyed with it,
+  objects included. Bronze remains the system of record; the landing objects are a delivery buffer and a replay
+  window, not storage that must survive a destroy. The bucket name is deterministic
+  (`<project>-stream-landing-<name_suffix>`), so re-applying recreates the same bucket and the existing Unity
+  Catalog external location validates against it again; it must never be renamed without recreating the
+  external location.
 - **Free Edition quota.** The job runs on the Free Edition quota and can be paused by it. Nothing upgrades
   automatically and no billing starts; a pause longer than the Kinesis retention window loses the messages
   that fall out of the stream (ADR-011).
@@ -188,6 +195,9 @@ Kinesis to Bronze.
 - Firehose starts at `LATEST`, so apply order matters: Kinesis and Firehose first, producers second.
 - The job is a scheduled task, so a missed or failed run is visible as a gap, and a rerun resumes from the
   Auto Loader checkpoint.
+- **The job is created paused and only runs while the streaming stack is applied.** The runbook says to
+  resume it after the streaming apply and pause it before the destroy; a paused job cannot spend Free Edition
+  quota failing against a bucket that no longer exists.
 - Destroying the streaming root deletes the landing bucket. Re-applying starts from an empty prefix and the
   existing checkpoint; a deliberate reset of the checkpoint volume is a separate, documented action.
 
@@ -249,12 +259,10 @@ afford to spend on a portfolio demonstration. The scheduled job only spends quot
 
 ## Open points carried into implementation
 
-1. Dynamic partitioning by `source` versus a single prefix with the separation in Databricks, with the cost
-   of each (Firehose charges per GB delivered, per object and per JQ processing hour).
-2. Firehose buffer values (interval and size) and job schedule, proposed with a reason and approved before
-   any apply.
-3. Task sizing and liveness (still open in ADR-010).
-4. The streaming budget in the persistent stack, which must exist and be tested before the first apply
+1. Firehose buffer values (interval and size) and job schedule are fixed in this ADR (60 s / 1 MiB, 10-minute
+   schedule); any change is a new decision, not a tuning knob changed silently.
+2. Task sizing and liveness (still open in ADR-010).
+3. The streaming budget in the persistent stack, which must exist and be tested before the first apply
    (ADR-011).
 
 ## Related

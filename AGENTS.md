@@ -225,7 +225,7 @@ incremental micro-batch processing, not real-time. These sources never go throug
 
 ### Core layers
 
-- **S3 Raw/Landing**: immutable source payloads for the MWAA batch path (NASA FIRMS). API ingestions create new objects per ingestion date; do not overwrite raw data. Streaming and polling sources use Kinesis instead and never write the raw bucket; Firehose delivers them to a separate S3 landing bucket that lives in the streaming root (ADR-013).
+- **S3 Raw/Landing**: immutable source payloads for the MWAA batch path (NASA FIRMS). API ingestions create new objects per ingestion date; do not overwrite raw data. Streaming and polling sources use Kinesis instead and never write the raw bucket; Firehose delivers them to a separate S3 landing bucket that lives in the streaming root (ADR-013). That bucket has a single prefix (`stream/year=YYYY/month=MM/day=DD/hour=HH/`), no dynamic partitioning, and the separation by source happens in Databricks.
 - **Bronze**: data kept close to source plus technical metadata: `_batch_id`, `_ingested_at`, `_source_file`, `_source_system`, `_batch_date`. Batch tables come from COPY INTO; streaming tables (`bronze.stream_<source>`) come from a scheduled serverless Auto Loader job and carry stream metadata (`_ingested_at`, `_source_file`, `_delivery_stream`) instead of `_batch_id`/`_batch_date`.
 - **Silver**: parsing, types, deduplication, normalization, and business rules. Implement this primarily with dbt staging models.
 - **Gold**: analytical dimensions and facts in dbt marts.
