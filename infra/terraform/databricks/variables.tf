@@ -97,6 +97,17 @@ variable "storage_credential_external_id" {
   default     = "0000"
 }
 
+variable "stream_landing_bucket_name" {
+  description = <<-EOT
+    Name of the S3 landing bucket created by the streaming stack. Leave empty to
+    derive it from the shared naming convention
+    "<project>-stream-landing-<name_suffix>", which is what keeps the external
+    location stable across a destroy and re-apply of the streaming stack.
+  EOT
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   description = "Common tags"
   type        = map(string)

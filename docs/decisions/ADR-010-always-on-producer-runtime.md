@@ -130,6 +130,26 @@ weakness of a local process (Option 1).
 - **Liveness and failure reporting** stay open for implementation.
 - **A local process stays allowed for spikes only**; it is not the production runtime.
 
+## Implementation notes (2026-11-30)
+
+The two open points above are closed by the implementation approved before the first apply:
+
+- **Sizing.** 0.25 vCPU and 0.5 GB, the Fargate minimum, one task, public IPv4 in a public subnet instead of
+  a NAT gateway (about US$0.017/hour for the task versus US$0.045/hour for a NAT before data). The load is one
+  WebSocket plus three pollers with intervals of minutes; the sizing is measured in the P4c evidence and only
+  raised with a measurement.
+- **Liveness.** The producer process writes a small JSON file (`/tmp/producers-health.json`) atomically on every
+  completed unit of work, and the container health check (`python -m ingestion.streaming.health`) runs as a
+  separate process that reads it. A **cycle** is a successful poll (even with no new records), a successful EMSC
+  connection, a handled frame or a keepalive tick on an open socket. Publishing is deliberately not the signal:
+  deduplication and quiet sources can leave the publisher idle while every producer works.
+- **Deployment.** The service uses 100% minimum healthy and 100% maximum, so ECS stops the old task before
+  starting the new one. With one task there is a single EMSC consumer; the default 200% would briefly run two
+  and duplicate every frame. The cost is a short gap during a deployment.
+- **Failure reporting.** No SNS alarm in this phase: the service replaces an unhealthy task on its own, and the
+  logs plus `aws ecs describe-services` are the operational signal. An alarm on running task count is a natural
+  candidate for P11.
+
 ## Related
 
 - ADR-008: Streaming ingestion path (EMSC, AISstream, USGS Water Data, NOAA buoys, GDACS → Kinesis → Databricks)
