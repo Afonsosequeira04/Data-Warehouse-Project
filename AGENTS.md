@@ -172,9 +172,9 @@ tables `watch_region` and `alert_rule` for the Earth-monitoring platform.
 
 ## Open decisions (ADRs)
 
-All ADRs are listed here. ADR-001 to ADR-004, ADR-006, ADR-007, ADR-008, ADR-010 and ADR-011 are Accepted;
-ADR-007 is amended by ADR-012 (Proposed). ADR-009 and ADR-012 are Proposed and must not be implemented
-until Afonso accepts them.
+All ADRs are listed here. ADR-001 to ADR-004, ADR-006, ADR-007, ADR-008, ADR-010, ADR-011 and ADR-013 are
+Accepted; ADR-008 is amended by ADR-013 and ADR-007 is amended by ADR-012 (Proposed). ADR-009 and ADR-012 are
+Proposed and must not be implemented until Afonso accepts them.
 
 | ADR | Question | Status |
 | --- | --- | --- |
@@ -185,11 +185,12 @@ until Afonso accepts them.
 | ADR-005 | Amazon RDS PostgreSQL as the operational source for Fivetran | Superseded by ADR-007 |
 | ADR-006 | Unity Catalog grants in dev with single principal | Accepted |
 | ADR-007 | Supabase PostgreSQL as the operational source for Fivetran | Accepted (amendment proposed in ADR-012) |
-| ADR-008 | Streaming ingestion path (P4c and P8b): EMSC, AISstream, USGS Water Data, NOAA and GDACS through Kinesis into Delta | Accepted (2026-11-12) |
+| ADR-008 | Streaming ingestion path (P4c and P8b): EMSC, AISstream, USGS Water Data, NOAA and GDACS through Kinesis into Delta | Accepted (2026-11-12; amended by ADR-013) |
 | ADR-009 | Should an OpenCode agent propose new data sources, and with how much autonomy (P12)? | Proposed |
 | ADR-010 | Where do the always-on ingestion producers run (local machine, ECS Fargate, small EC2)? | Accepted (2026-11-12) |
 | ADR-011 | Compute and budget model for streaming and large-volume extensions | Accepted (2026-11-12) |
 | ADR-012 | Re-scope the Supabase operational source to `watch_region` and `alert_rule` | Proposed |
+| ADR-013 | How the always-on producers land in Bronze on Databricks Free Edition (Firehose + S3 + Auto Loader) | Accepted (2026-11-30) |
 
 The current sources and business questions live in `docs/data-sources.md` and `docs/business-questions.md`:
 the six selected sources, their ingestion mode, and the business questions the Gold layer must answer.
@@ -205,7 +206,8 @@ Batch source (NASA FIRMS)
 
 Streaming and polling sources (EMSC, AISstream, USGS Water Data, NOAA, GDACS)
   └─> one Python container on ECS Fargate (WebSocket consumers + polling loops)
-        └─> Kinesis Data Streams ─> Databricks Structured Streaming ─> bronze.stream_<source>
+        └─> Kinesis Data Streams ─> Amazon Data Firehose ─> S3 landing prefix (JSON Lines)
+              └─> scheduled serverless job, Auto Loader + Trigger.AvailableNow() ─> bronze.stream_<source>
 
 Supabase PostgreSQL ─> Fivetran ─> Databricks (schema: raw_fivetran)
                                       │
@@ -216,13 +218,15 @@ GitHub ─> GitHub Actions (OIDC) ─> Terraform / deployment / dbt checks
 
 The mechanism that turns batch raw JSON in S3 into a Bronze Delta table is **COPY INTO via Databricks SQL Warehouse** (ADR-001).
 Do not assume `read_files`, streaming tables, or dbt does it. Streaming and polling sources (EMSC, AISstream,
-USGS Water Data, NOAA, GDACS) follow ADR-008 (Accepted 2026-11-12) and land through Kinesis into Bronze stream
-tables. They never go through MWAA or S3 raw.
+USGS Water Data, NOAA, GDACS) follow ADR-008 as amended by ADR-013 (Accepted 2026-11-30): the producers publish to
+Kinesis, Firehose delivers the records to an S3 landing prefix, and a scheduled serverless job reads that prefix with
+Auto Loader and `Trigger.AvailableNow()` into the Bronze stream tables. This is near-real-time ingestion with
+incremental micro-batch processing, not real-time. These sources never go through MWAA and never write the raw bucket.
 
 ### Core layers
 
-- **S3 Raw/Landing**: immutable source payloads for the MWAA batch path (NASA FIRMS). API ingestions create new objects per ingestion date; do not overwrite raw data. Streaming and polling sources use Kinesis instead and do not write S3 raw.
-- **Bronze**: data kept close to source plus technical metadata: `_batch_id`, `_ingested_at`, `_source_file`, `_source_system`, `_batch_date`. Batch tables come from COPY INTO; streaming tables (`bronze.stream_<source>`) come from Structured Streaming and carry stream metadata instead of `_source_file`/`_batch_date`.
+- **S3 Raw/Landing**: immutable source payloads for the MWAA batch path (NASA FIRMS). API ingestions create new objects per ingestion date; do not overwrite raw data. Streaming and polling sources use Kinesis instead and never write the raw bucket; Firehose delivers them to a separate S3 landing bucket that lives in the streaming root (ADR-013).
+- **Bronze**: data kept close to source plus technical metadata: `_batch_id`, `_ingested_at`, `_source_file`, `_source_system`, `_batch_date`. Batch tables come from COPY INTO; streaming tables (`bronze.stream_<source>`) come from a scheduled serverless Auto Loader job and carry stream metadata (`_ingested_at`, `_source_file`, `_delivery_stream`) instead of `_batch_id`/`_batch_date`.
 - **Silver**: parsing, types, deduplication, normalization, and business rules. Implement this primarily with dbt staging models.
 - **Gold**: analytical dimensions and facts in dbt marts.
 - **Quarantine**: records rejected by validation rules; retain enough metadata to diagnose the rejection.
@@ -247,10 +251,10 @@ tables. They never go through MWAA or S3 raw.
 - KMS, SNS, EventBridge, and CloudTrail are optional only when there is a demonstrated need.
 - Redshift, Glue, EMR, Athena, Lambda, DynamoDB and RDS are out of scope for general workloads.
   (Consequence: Terraform state locking must not use DynamoDB. See "Terraform conventions".)
-- Kinesis, ECS/Fargate and ECR are allowed only inside `infra/terraform/aws/streaming`, applied and destroyed
-  manually (ADR-008 and ADR-010, Accepted 2026-11-12). They never belong to the persistent or ephemeral stack
-  and are never created by CI.
-- Firehose stays out of scope until a later accepted ADR.
+- Kinesis, ECS/Fargate, ECR and Firehose are allowed only inside `infra/terraform/aws/streaming`, applied and
+  destroyed manually (ADR-008, ADR-010 and ADR-013, Accepted 2026-11-12 and 2026-11-30). They never belong to the
+  persistent or ephemeral stack and are never created by CI. Firehose is allowed there only as the Kinesis-to-S3
+  landing for the always-on path; any other use of Firehose stays out of scope.
 - Secrets and credentials must never be committed to Git. Use AWS Secrets Manager or the appropriate runtime secret mechanism.
 - GitHub authentication to AWS should use OIDC. Do not add long-lived AWS access keys to GitHub Actions.
 - Keep Fivetran optional so the platform remains functional without it if cost or plan constraints make it unavailable.
@@ -281,7 +285,7 @@ cloud-data-platform/
 │       ├── aws/
 │       │   ├── persistent/     # S3 raw + DAG buckets, IAM, Secrets Manager, Budgets
 │       │   ├── ephemeral/      # VPC/NAT, MWAA, CloudWatch log config for MWAA
-│       │   └── streaming/      # P4c: Kinesis + ECR + ECS Fargate producers (ADR-008/010), applied/destroyed manually
+│       │   └── streaming/      # P4c: Kinesis + Firehose + ECR + ECS Fargate producers (ADR-008/010/013), applied/destroyed manually
 │       └── databricks/
 ├── docs/
 │   ├── decisions/              # ADRs

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-11-30). Implementation must not start until Afonso moves this ADR to Accepted.
+Accepted (2026-11-30).
 
 ## Context
 
@@ -85,7 +85,9 @@ Keep the producers and Kinesis and defer the Bronze leg.
 - Cons: the phase's Definition of Done is not met; no Bronze table, no evidence of an end-to-end path.
 - Rejected.
 
-## Decision (proposed)
+## Decision
+
+Accepted by Afonso on 2026-11-30.
 
 **Option 2.** The always-on path becomes:
 
