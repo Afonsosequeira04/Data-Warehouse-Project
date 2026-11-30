@@ -47,7 +47,7 @@ never touch. See `AGENTS.md` (D-001 to D-006) for the full list.
 | P6 | Data quality + quarantine | Rejected records visible and explained |
 | P7 | daily_pipeline | Daily MWAA DAG for FIRMS ingestion, Fivetran trigger/wait, Bronze load, dbt build and dbt test |
 | P8 | Fivetran ingestion path | Managed sync of Supabase `watch_region` and `alert_rule` into Databricks (re-scoped by ADR-012) |
-| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Databricks Structured Streaming (ADR-008, ADR-010 and ADR-011 accepted 2026-11-12) |
+| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Firehose -> S3 landing -> scheduled Auto Loader job -> Bronze (ADR-008, ADR-010, ADR-011 accepted 2026-11-12 and ADR-013 on 2026-11-30) |
 | P9 | CI/CD with OIDC | PR checks and merge-to-main deployment (persistent stack only) |
 | P10 | AI/BI dashboards | Hazard, maritime and data-quality dashboards |
 | P11 | Hardening | Security, cost, idempotency, docs, evidence |
@@ -597,13 +597,14 @@ The Supabase project is a manual prerequisite; the AWS persistent stack only hol
 # 9b. P8b - AISstream scale-out
 
 **Goal:** add AISstream to the always-on foundation built in P4c, as a regular phase of the portfolio (not
-optional). ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12.
+optional). ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12; ADR-013 Accepted on 2026-11-30.
 
 ```
 AISstream (WebSocket)
 -> existing ECS Fargate container (new consumer alongside EMSC and the polling loops; runtime per ADR-010)
 -> Kinesis Data Streams (1 shard, 24h retention; separate Terraform root)
--> Databricks streaming job (Structured Streaming; compute per ADR-011)
+-> Amazon Data Firehose -> S3 landing prefix (JSON Lines; per ADR-013)
+-> scheduled serverless Auto Loader job, Trigger.AvailableNow() (compute per ADR-011)
 -> bronze.stream_ais_vessel_positions
 -> dbt incremental Silver -> Gold
 ```
@@ -628,9 +629,9 @@ runs continuously while it is applied; cost is tracked and the decision is docum
 
 ### Definition of Done
 
-AISstream reaches Bronze end to end through Kinesis and Structured Streaming, invalid messages are visible in
-Quarantine, the Gold layer answers BQ-002 and completes BQ-001, the stack is applied and destroyed manually with
-measured cost, and nothing billable is left running.
+AISstream reaches Bronze end to end through Kinesis, Firehose and the scheduled Auto Loader job, invalid messages
+are visible in Quarantine, the Gold layer answers BQ-002 and completes BQ-001, the stack is applied and destroyed
+manually with measured cost, and nothing billable is left running.
 
 ### Evidence to save
 
