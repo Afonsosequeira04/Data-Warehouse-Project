@@ -87,12 +87,18 @@ resource "aws_ecs_service" "producers" {
   desired_count   = var.desired_count
   launch_type     = "FARGATE"
 
-  # 100/100 means ECS stops the old task before starting the new one. With one
-  # task and a single EMSC consumer per task, the default 200% would briefly run
-  # two consumers of the same WebSocket and duplicate every frame; the price is
-  # a short gap (tens of seconds) during a deployment, which is acceptable for
-  # a minute-level pipeline.
-  deployment_minimum_healthy_percent = 100
+  # 0/100 means "stop first, then start": the scheduler may drop to zero healthy
+  # tasks, and at most one task may exist, so the old task is stopped before the
+  # new one is launched. With one task, the default 200% would briefly run two
+  # EMSC consumers on the same WebSocket and duplicate every frame; the price is
+  # a short gap (tens of seconds) during a deployment, which is acceptable for a
+  # minute-level pipeline.
+  #
+  # 100/100 would deadlock: minimum healthy percent is rounded up (1 task must
+  # stay RUNNING) and maximum percent is rounded down (1 task may exist), so the
+  # scheduler can neither stop the old task nor start a new one, and the
+  # deployment stalls with a "unable to stop or start tasks" service event.
+  deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 100
 
   deployment_circuit_breaker {

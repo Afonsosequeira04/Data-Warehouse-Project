@@ -143,9 +143,16 @@ The two open points above are closed by the implementation approved before the f
   separate process that reads it. A **cycle** is a successful poll (even with no new records), a successful EMSC
   connection, a handled frame or a keepalive tick on an open socket. Publishing is deliberately not the signal:
   deduplication and quiet sources can leave the publisher idle while every producer works.
-- **Deployment.** The service uses 100% minimum healthy and 100% maximum, so ECS stops the old task before
-  starting the new one. With one task there is a single EMSC consumer; the default 200% would briefly run two
-  and duplicate every frame. The cost is a short gap during a deployment.
+- **First cycle.** Each polling thread calls its first poll as soon as it starts (`run_polling` polls before the
+  first wait, and `main` starts the threads without a stagger or an initial sleep), so the first cycle is the
+  duration of one HTTP request, typically a few seconds. With a 120 s start period, a 30 s interval and 3
+  retries, the container is only declared unhealthy at about 210 s, which is well after the first cycle of a
+  healthy source.
+- **Deployment.** The service uses 0% minimum healthy and 100% maximum, so ECS stops the old task before starting
+  the new one. With one task there is a single EMSC consumer; the default 200% would briefly run two and
+  duplicate every frame. The intuitive 100/100 deadlocks instead: minimum healthy percent is rounded up (one
+  task must stay RUNNING) while maximum percent is rounded down (one task may exist), so the scheduler can
+  neither stop the old task nor start a new one. The cost of 0/100 is a short gap during a deployment.
 - **Failure reporting.** No SNS alarm in this phase: the service replaces an unhealthy task on its own, and the
   logs plus `aws ecs describe-services` are the operational signal. An alarm on running task count is a natural
   candidate for P11.

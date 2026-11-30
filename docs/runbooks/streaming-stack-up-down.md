@@ -42,6 +42,25 @@ payloads are public hazard data and KMS is not required at project start (D-003)
 
 Never reverse this order: the Databricks external location cannot validate against a bucket that does not exist.
 
+## Networking
+
+The task runs in the account's **default VPC** (`var.vpc_id` empty resolves to it with a `default = true` data
+source) and in **every subnet of that VPC** (`var.subnet_ids` empty resolves to all of them), which in us-east-2
+means the three default subnets, one per availability zone. The default VPC's main route table sends `0.0.0.0/0`
+to the internet gateway, so the subnets are public.
+
+The service sets `assign_public_ip = true` and uses the security group
+`<project>-streaming-producers-<env>-<suffix>`, which has **one egress rule** (all protocols, `0.0.0.0/0`) and
+**no ingress rules at all**: there is no HTTP endpoint, no port to open, and the health check is a local command.
+Terraform owns every rule of that group, so the allow-all rules AWS puts on a new group are removed. The cost is
+the public IPv4 charge (US$0.005/hour), which is still far below a NAT gateway.
+
+Both variables exist so a future VPC can be passed explicitly; nothing else in the stack depends on the default VPC.
+
+The service is created with `desired_count = var.desired_count`, whose default is **0**, and the resource ignores
+changes to `desired_count`. A later `terraform apply` therefore does not reset a task started by the runbook to
+0 (or, worse, restart it); scaling is only ever done by `aws ecs update-service`.
+
 ## Up
 
 ```bash
@@ -92,6 +111,23 @@ aws logs tail "/ecs/<project>-streaming-dev-<suffix>" --follow
 
 A healthy task logs `connected to wss://...` for EMSC and one `poll:` line per polling source, and the health
 check (`python -m ingestion.streaming.health`) stays silent in the logs because ECS only records a status change.
+
+The first cycle of every source lands within seconds of the container starting: each polling thread polls before
+its first wait and the threads start without a stagger or an initial sleep. The health check allows a 120 s start
+period, so a task is only marked unhealthy about 210 s after start (120 s + 3 retries × 30 s), long after the
+first cycle of a healthy source.
+
+### Deployments
+
+The service runs with `deployment_minimum_healthy_percent = 0` and `deployment_maximum_percent = 100`: the old
+task is stopped before the new one starts, so there is never more than one EMSC consumer on the same WebSocket.
+A deployment therefore has a gap of a few tens of seconds, during which nothing is published. The circuit
+breaker rolls back a task definition that never becomes healthy.
+
+Do not "improve" this to 100/100. With a desired count of 1 it deadlocks: the minimum healthy percent is rounded
+up (one task must stay RUNNING) and the maximum percent is rounded down (one task may exist), so ECS can neither
+stop the old task nor start a new one, and the deployment stalls with a `unable to stop or start tasks during a
+deployment because of the service deployment configuration` service event.
 
 ### Freshness and duplicates
 
