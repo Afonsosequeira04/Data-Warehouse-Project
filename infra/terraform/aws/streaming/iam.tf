@@ -42,23 +42,6 @@ data "aws_iam_policy_document" "firehose" {
   }
 
   statement {
-    sid    = "DecryptSourceStream"
-    effect = "Allow"
-    actions = [
-      "kms:Decrypt",
-      "kms:GenerateDataKey",
-      "kms:DescribeKey",
-    ]
-    resources = ["*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["kinesis.${var.aws_region}.amazonaws.com"]
-    }
-  }
-
-  statement {
     sid    = "WriteLandingObjects"
     effect = "Allow"
     actions = [
@@ -132,23 +115,6 @@ data "aws_iam_policy_document" "task" {
       "kinesis:ListShards",
     ]
     resources = [aws_kinesis_stream.records.arn]
-  }
-
-  statement {
-    sid    = "EncryptRecords"
-    effect = "Allow"
-    actions = [
-      "kms:Decrypt",
-      "kms:GenerateDataKey",
-      "kms:DescribeKey",
-    ]
-    resources = ["*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["kinesis.${var.aws_region}.amazonaws.com"]
-    }
   }
 
   statement {

@@ -17,6 +17,9 @@ losing a checkpoint with it would re-read already-ingested files.
 
 # COMMAND ----------
 
+# ruff: noqa: F821
+# `dbutils` and `spark` are provided by the Databricks runtime, not imported.
+
 ALLOWED_SOURCES = (
     "emsc_earthquakes",
     "usgs_water_gauges",
@@ -24,21 +27,19 @@ ALLOWED_SOURCES = (
     "gdacs_disaster_alerts",
 )
 
-dbutils.widgets.text("source", "", "Source")  # noqa: F821
-dbutils.widgets.text(  # noqa: F821
-    "landing_path", "s3://REPLACE/stream", "Landing path"
-)
-dbutils.widgets.text(  # noqa: F821
+dbutils.widgets.text("source", "", "Source")
+dbutils.widgets.text("landing_path", "s3://REPLACE/stream", "Landing path")
+dbutils.widgets.text(
     "checkpoint_root", "/Volumes/dwh_dev/bronze/stream_checkpoints", "Checkpoint root"
 )
-dbutils.widgets.text("catalog", "dwh_dev", "Catalog")  # noqa: F821
-dbutils.widgets.text("schema", "bronze", "Schema")  # noqa: F821
+dbutils.widgets.text("catalog", "dwh_dev", "Catalog")
+dbutils.widgets.text("schema", "bronze", "Schema")
 
-source = dbutils.widgets.get("source").strip()  # noqa: F821
-landing_path = dbutils.widgets.get("landing_path").strip()  # noqa: F821
-checkpoint_root = dbutils.widgets.get("checkpoint_root").strip()  # noqa: F821
-catalog = dbutils.widgets.get("catalog").strip()  # noqa: F821
-schema = dbutils.widgets.get("schema").strip()  # noqa: F821
+source = dbutils.widgets.get("source").strip()
+landing_path = dbutils.widgets.get("landing_path").strip()
+checkpoint_root = dbutils.widgets.get("checkpoint_root").strip()
+catalog = dbutils.widgets.get("catalog").strip()
+schema = dbutils.widgets.get("schema").strip()
 
 # Fail loudly: a typo must not silently create an empty table that looks like a
 # working pipeline.
@@ -55,7 +56,7 @@ print(f"source={source} landing={landing_path} checkpoints={checkpoint_root}")
 
 # COMMAND ----------
 
-from pyspark.sql import functions as F  # noqa: E402
+from pyspark.sql import functions as F
 
 table = f"{catalog}.{schema}.stream_{source}"
 checkpoint = f"{checkpoint_root}/{source}"

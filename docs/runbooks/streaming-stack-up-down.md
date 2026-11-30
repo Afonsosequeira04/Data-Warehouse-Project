@@ -30,6 +30,9 @@ Measured model with the approved sizing (0.25 vCPU, 0.5 GB, one shard, public IP
 **US$0.033/hour ≈ US$0.79/day ≈ US$23.7/month** while the stack is applied and the task is running. The budget
 limit is US$6/month, so it is expected to fire during a long window; that is the guardrail working, not a fault.
 
+No KMS key is created: the landing bucket uses SSE-S3 and the Kinesis stream is unencrypted at rest, because the
+payloads are public hazard data and KMS is not required at project start (D-003).
+
 ## Apply order
 
 1. Persistent stack — the streaming budget only (already applied in P4c).
