@@ -104,7 +104,7 @@ Merge to `main` never creates the ephemeral MWAA stack or the streaming stack; b
 
 MWAA and the Databricks SQL Warehouse are the most expensive batch components. An AWS Budget is configured ($10/month guardrail with alerts at 50%, 80%, 100% actual and 100% forecasted); shut resources down when not in use.
 
-The streaming and large-volume extensions are not bound by the $10/month guardrail or the Databricks Free Edition limits; their compute and budget model is decided in ADR-011 and the cap is to be set by Afonso after a measured window.
+The streaming and large-volume extensions are not bound by the $10/month threshold; their compute and budget model is decided in ADR-011, which adds a separate streaming budget with a provisional limit that Afonso sets and adjusts after a measured window. The account-wide $10/month budget is still charged for streaming spend, because it filters only on the linked account.
 
 ## License
 

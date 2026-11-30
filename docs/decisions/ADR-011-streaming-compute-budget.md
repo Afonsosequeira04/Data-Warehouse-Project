@@ -101,8 +101,17 @@ guardrail; streaming and large-volume extensions remain deliberately outside it.
 - **The monthly cap is not set.** It stays open until a first real streaming window is measured. This ADR does
   not invent a figure; Afonso sets it from measured usage.
 - **Budget alerts before any apply.** AWS Budgets alerts covering the `aws/streaming` root must be created and
-  tested **before the first apply** of that root. The persistent-stack budget is the batch guardrail and does
-  not cover streaming. A missing streaming budget is its own blocking gate.
+  tested **before the first apply** of that root. The persistent-stack budget is the batch guardrail: it filters
+  on `LinkedAccount` only, so it is charged for the whole account and **does** count streaming spend, but its
+  US$10/month threshold is not a streaming guardrail and it sends the same alerts for batch and streaming. A
+  missing streaming budget is its own blocking gate.
+- **Streaming budget (2026-11-30).** The persistent stack also holds a second, separate COST budget named
+  `streaming-cost-guardrail`, filtered on the `Service` dimension to the services the streaming stack can bill
+  (Kinesis, Firehose, ECS, ECR, CloudWatch Logs, and the task's public IPv4 or NAT under Amazon Virtual Private
+  Cloud). It has email notifications for ACTUAL at 50/80/100% and FORECASTED at 100%, no budget actions, and a
+  provisional monthly limit chosen by Afonso (`streaming_budget_limit_amount`). The limit is a tripwire for a
+  forgotten stack, not the streaming ceiling of this ADR. Budgets without actions cost nothing. The account-wide
+  budget is not modified.
 - **Manual stop.** Spend stops by destroying the streaming root (ADR-008, ADR-010); Kinesis, the ECS service
   and the ECR image are the billable items while it is applied.
 

@@ -61,6 +61,12 @@ variable "budget_notification_email" {
   type        = string
 }
 
+variable "streaming_budget_limit_amount" {
+  description = "Provisional monthly USD limit for the streaming cost guardrail (ADR-011); not the platform ceiling"
+  type        = number
+  default     = 6
+}
+
 variable "tags" {
   description = "Common tags applied to all resources"
   type        = map(string)
