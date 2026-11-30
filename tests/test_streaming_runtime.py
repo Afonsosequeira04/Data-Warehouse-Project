@@ -103,3 +103,37 @@ def test_signal_handler_sets_the_stop_event() -> None:
         signal.signal(signal.SIGINT, previous_int)
 
     assert stop.is_set()
+
+
+def test_on_cycle_runs_after_a_successful_poll_only() -> None:
+    cycles: list[str] = []
+    attempts: list[int] = []
+    stop = FakeStopEvent(stop_after_waits=2)
+
+    def flaky() -> None:
+        attempts.append(len(attempts) + 1)
+        if len(attempts) == 1:
+            raise RuntimeError("source unreachable")
+
+    run_polling(flaky, 300, stop, on_cycle=cycles.append, clock=lambda: 0.0)  # type: ignore[arg-type]
+
+    assert attempts == [1, 2]
+    assert cycles == ["poll ok"]
+
+
+def test_a_failing_cycle_callback_does_not_break_the_loop(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    calls: list[int] = []
+    stop = FakeStopEvent(stop_after_waits=1)
+
+    def boom(_detail: str) -> None:
+        raise OSError("disk full")
+
+    with caplog.at_level(logging.ERROR):
+        run_polling(  # type: ignore[arg-type]
+            lambda: calls.append(1), 300, stop, on_cycle=boom, clock=lambda: 0.0
+        )
+
+    assert calls == [1]
+    assert "cycle callback failed" in caplog.text

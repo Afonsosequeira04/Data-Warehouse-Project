@@ -23,6 +23,7 @@ import asyncio
 import json
 import logging
 import threading
+from collections.abc import Callable
 
 import websockets
 
@@ -34,7 +35,11 @@ from ingestion.streaming.envelope import (
     utc_now_iso,
 )
 from ingestion.streaming.publisher import Publisher, RejectionWriter
-from ingestion.streaming.runtime import MAX_BACKOFF_SECONDS, MIN_BACKOFF_SECONDS
+from ingestion.streaming.runtime import (
+    MAX_BACKOFF_SECONDS,
+    MIN_BACKOFF_SECONDS,
+    notify_cycle,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +48,9 @@ DEFAULT_URL = "wss://www.seismicportal.eu/standing_order/websocket"
 ACTIONS = frozenset({"create", "update"})
 CONNECT_TIMEOUT_SECONDS = 30
 PING_INTERVAL_SECONDS = 20
+# Liveness tick while the socket is open and no frame arrives. Well under the
+# health check's silence window, so a quiet source never looks dead.
+HEALTH_TICK_SECONDS = 60
 PING_TIMEOUT_SECONDS = 20
 STOP_POLL_SECONDS = 0.5
 
@@ -189,11 +197,20 @@ class EmscProducer:
         self.published += 1
         return parsed.envelope
 
-    def run_forever(self, stop_event: threading.Event) -> None:
+    def run_forever(
+        self,
+        stop_event: threading.Event,
+        *,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
         """Run the socket until ``stop_event`` is set."""
-        asyncio.run(self._run(stop_event))
+        asyncio.run(self._run(stop_event, on_cycle))
 
-    async def _run(self, stop_event: threading.Event) -> None:
+    async def _run(
+        self,
+        stop_event: threading.Event,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
         delay = MIN_BACKOFF_SECONDS
         while not stop_event.is_set():
             try:
@@ -205,7 +222,8 @@ class EmscProducer:
                 ) as connection:
                     logger.info("connected to %s", self.url)
                     delay = MIN_BACKOFF_SECONDS
-                    await self._session(connection, stop_event)
+                    notify_cycle(on_cycle, "connected")
+                    await self._session(connection, stop_event, on_cycle)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -223,12 +241,18 @@ class EmscProducer:
 
         logger.info("EMSC producer stopped after %s message(s)", self.published)
 
-    async def _session(self, connection: object, stop_event: threading.Event) -> None:
+    async def _session(
+        self,
+        connection: object,
+        stop_event: threading.Event,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
         """Consume frames until the socket ends or a stop is requested."""
-        consumer = asyncio.create_task(self._consume(connection, stop_event))
+        consumer = asyncio.create_task(self._consume(connection, stop_event, on_cycle))
+        keepalive = asyncio.create_task(self._keepalive(stop_event, on_cycle))
         stopper = asyncio.create_task(self._stop_when_requested(connection, stop_event))
         done, pending = await asyncio.wait(
-            {consumer, stopper}, return_when=asyncio.FIRST_COMPLETED
+            {consumer, keepalive, stopper}, return_when=asyncio.FIRST_COMPLETED
         )
         for task in pending:
             task.cancel()
@@ -236,13 +260,36 @@ class EmscProducer:
         for task in done:
             task.result()
 
-    async def _consume(self, connection: object, stop_event: threading.Event) -> None:
+    async def _consume(
+        self,
+        connection: object,
+        stop_event: threading.Event,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
         async for message in connection:  # type: ignore[attr-defined]
             if stop_event.is_set():
                 return
             if isinstance(message, bytes):
                 message = message.decode("utf-8", errors="replace")
             self.handle_frame(message)
+            notify_cycle(on_cycle, "frame")
+
+    async def _keepalive(
+        self,
+        stop_event: threading.Event,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
+        """Mark a cycle while the socket stays open and no frame arrives.
+
+        EMSC sends no heartbeat, so a quiet hour means no frames at all. The
+        open socket is still doing its job, and this tick keeps that visible
+        without asking the producer to publish anything.
+        """
+        while not stop_event.is_set():
+            await asyncio.sleep(HEALTH_TICK_SECONDS)
+            if stop_event.is_set():
+                return
+            notify_cycle(on_cycle, "socket open")
 
     async def _stop_when_requested(
         self, connection: object, stop_event: threading.Event

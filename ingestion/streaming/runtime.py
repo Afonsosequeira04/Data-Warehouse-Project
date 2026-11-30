@@ -46,15 +46,24 @@ def run_polling(
     interval_seconds: int,
     stop_event: threading.Event,
     *,
+    on_cycle: Callable[[str], None] | None = None,
     clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """Call ``poll_once`` every ``interval_seconds`` until ``stop_event`` is set."""
+    """Call ``poll_once`` every ``interval_seconds`` until ``stop_event`` is set.
+
+    ``on_cycle`` runs after every successful poll, including a poll that found
+    nothing new, and is the liveness signal the health file records. It is
+    never called for a failed poll: retries and backoff handle those, and a
+    source that has not finished a poll for the whole silence window is what
+    makes the container unhealthy.
+    """
     failures = 0
     while not stop_event.is_set():
         started = clock()
         try:
             poll_once()
             failures = 0
+            notify_cycle(on_cycle, "poll ok")
         except Exception:
             failures += 1
             delay = next_backoff(failures)
@@ -79,3 +88,17 @@ def run_polling(
             break
 
     logger.info("polling loop stopped")
+
+
+def notify_cycle(on_cycle: Callable[[str], None] | None, detail: str) -> None:
+    """Run the cycle callback without letting it disturb the polling loop.
+
+    A failure here is only a logging problem: the health file then ages and the
+    container is replaced, which is the safe direction.
+    """
+    if on_cycle is None:
+        return
+    try:
+        on_cycle(detail)
+    except Exception:
+        logger.exception("cycle callback failed; the health file will age")

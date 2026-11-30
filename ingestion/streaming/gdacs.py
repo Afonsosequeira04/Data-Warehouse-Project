@@ -26,6 +26,7 @@ import logging
 import re
 import threading
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import requests
@@ -283,6 +284,13 @@ class GdacsProducer:
         )
         return len(published)
 
-    def run_forever(self, stop_event: threading.Event) -> None:
+    def run_forever(
+        self,
+        stop_event: threading.Event,
+        *,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
         """Poll every ``interval_seconds`` until ``stop_event`` is set."""
-        run_polling(self.poll_once, self.interval_seconds, stop_event)
+        run_polling(
+            self.poll_once, self.interval_seconds, stop_event, on_cycle=on_cycle
+        )

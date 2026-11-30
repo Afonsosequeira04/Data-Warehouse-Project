@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -315,6 +315,13 @@ class UsgsWaterProducer:
         )
         return len(published)
 
-    def run_forever(self, stop_event: threading.Event) -> None:
+    def run_forever(
+        self,
+        stop_event: threading.Event,
+        *,
+        on_cycle: Callable[[str], None] | None = None,
+    ) -> None:
         """Poll every ``interval_seconds`` until ``stop_event`` is set."""
-        run_polling(self.poll_once, self.interval_seconds, stop_event)
+        run_polling(
+            self.poll_once, self.interval_seconds, stop_event, on_cycle=on_cycle
+        )
