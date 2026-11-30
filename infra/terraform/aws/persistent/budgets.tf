@@ -49,9 +49,14 @@ resource "aws_budgets_budget" "main" {
 # Streaming cost guardrail (ADR-011). Separate from the account-wide budget above, which counts the whole
 # account including streaming. This one only tracks the services the streaming stack can bill: Kinesis,
 # Firehose, ECS Fargate, ECR, CloudWatch Logs and the network charges of the task (public IPv4 or NAT), all
-# reported under Amazon Virtual Private Cloud. Service names are taken from the Cost Explorer SERVICE
-# dimension; the account has no usage of the streaming services yet, so the exact Firehose string is
-# unverified and both known spellings are listed. Reconcile the first month against Cost Explorer (runbook).
+# reported under Amazon Virtual Private Cloud.
+#
+# Service names were checked on 2026-11-30 against the `servicename` attribute of the AWS Price List API
+# (AmazonKinesis, AmazonKinesisFirehose, AmazonECS, AmazonECR, AmazonCloudWatch, AmazonVPC) and against the
+# Cost Explorer SERVICE dimension values this account already reports (AmazonCloudWatch,
+# Amazon Virtual Private Cloud). Cost Explorer still uses some legacy display names, so where the two
+# sources can disagree both spellings are listed: an unmatched value is inert, a missing one undercounts.
+# Reconcile the first month against Cost Explorer (runbook).
 #
 # Budgets without actions are free of charge. There are no budget actions here on purpose: the alert only
 # notifies, it never stops or denies a resource.
@@ -66,9 +71,10 @@ resource "aws_budgets_budget" "streaming" {
     name = "Service"
     values = [
       "Amazon Kinesis",
-      "Amazon Data Firehose",
       "Amazon Kinesis Firehose",
+      "Amazon Data Firehose",
       "Amazon Elastic Container Service",
+      "Amazon EC2 Container Registry (ECR)",
       "Amazon Elastic Container Registry",
       "AmazonCloudWatch",
       "Amazon Virtual Private Cloud",
