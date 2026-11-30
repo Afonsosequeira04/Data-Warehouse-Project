@@ -82,14 +82,16 @@ cd ../../../..
 REPO_URL="$(cd infra/terraform/aws/streaming && terraform output -raw ecr_repository_url)"
 aws ecr get-login-password --region us-east-2 \
   | docker login --username AWS --password-stdin "${REPO_URL%%/*}"
-docker build --platform linux/amd64 -f ingestion/streaming/Dockerfile -t "$REPO_URL:latest" .
-docker push "$REPO_URL:latest"
+# Braces matter: in zsh, "$REPO_URL:latest" applies the :l modifier and
+# produces "...producersatest". Always write "${REPO_URL}".
+docker build --platform linux/amd64 -f ingestion/streaming/Dockerfile -t "${REPO_URL}:latest" .
+docker push "${REPO_URL}:latest"
 
 # The task definition pins cpu_architecture = "X86_64", so the image must be
 # linux/amd64. On an Intel Mac the default build already matches; on Apple
 # Silicon the default is arm64, the task then fails at startup with an image
 # platform mismatch, and --platform above is what prevents it. Verify:
-docker image inspect "$REPO_URL:latest" --format '{{.Os}}/{{.Architecture}}'
+docker image inspect "${REPO_URL}:latest" --format '{{.Os}}/{{.Architecture}}'
 
 # 3. Scale the service to one task (Terraform ignores desired_count on purpose)
 CLUSTER="$(cd infra/terraform/aws/streaming && terraform output -raw ecs_cluster_name)"
