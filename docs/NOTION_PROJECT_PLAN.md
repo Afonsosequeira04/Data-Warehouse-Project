@@ -19,9 +19,9 @@ FRED Economic Series) to a cross-source Earth-monitoring lakehouse. Six public s
 EMSC (earthquakes), AISstream (vessel positions), NASA FIRMS (active fires), USGS Water Data (gauges),
 NOAA buoys, and GDACS (disaster alerts). P3 and P4 were completed against the retired World Bank and FRED
 sources; they stay in this plan as completed legacy history and their evidence is kept unchanged. The current
-roadmap continues at P4b. ADR-010 (always-on producer runtime), ADR-011 (streaming compute and budget),
-and ADR-012 (re-scoped Supabase operational source) are `Proposed`; ADR-008 was rewritten for the streaming path.
-Only Afonso moves an ADR to `Accepted`.
+roadmap continues at P4c. ADR-008 (streaming ingestion path), ADR-010 (always-on producer runtime) and ADR-011
+(streaming compute and budget) were accepted on 2026-11-12; ADR-012 (re-scoped Supabase operational source) is
+still `Proposed`. Only Afonso moves an ADR to `Accepted`.
 
 Earlier revision note: this version adds a phase for the ephemeral MWAA environment, moves Terraform to the start
 of the project (persistent + ephemeral stacks), turns the open technical questions into ADRs, and adds a
@@ -42,12 +42,12 @@ never touch. See `AGENTS.md` (D-001 to D-006) for the full list.
 | P3 | API 1 ingestion (legacy) | **DONE** — World Bank Indicators -> S3 raw -> Bronze (source retired 2026-11-06) |
 | P4 | API 2 ingestion (legacy) | **DONE** — FRED -> S3 raw -> Bronze (source retired 2026-11-06) |
 | P4b | NASA FIRMS batch ingestion | **DONE** — three VIIRS satellites -> S3 raw -> Bronze via COPY INTO (2026-11-10) |
-| P4c | Always-on foundation (EMSC, USGS, NOAA, GDACS) | One container on ECS Fargate -> Kinesis -> Structured Streaming -> Bronze (blocked until ADR-008, ADR-010 and ADR-011 are Accepted) |
+| P4c | Always-on foundation (EMSC, USGS, NOAA, GDACS) | One container on ECS Fargate -> Kinesis -> Firehose -> S3 landing -> scheduled serverless Auto Loader job -> Bronze (in progress; ADR-008, ADR-010, ADR-011 accepted 2026-11-12 and ADR-013 on 2026-11-30) |
 | P5 | dbt Silver + Gold | Models, tests, snapshots over NASA FIRMS, EMSC, USGS, NOAA and GDACS |
 | P6 | Data quality + quarantine | Rejected records visible and explained |
 | P7 | daily_pipeline | Daily MWAA DAG for FIRMS ingestion, Fivetran trigger/wait, Bronze load, dbt build and dbt test |
 | P8 | Fivetran ingestion path | Managed sync of Supabase `watch_region` and `alert_rule` into Databricks (re-scoped by ADR-012) |
-| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Databricks Structured Streaming (blocked until ADR-008, ADR-010 and ADR-011 are Accepted) |
+| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Firehose -> S3 landing -> scheduled Auto Loader job -> Bronze (ADR-008, ADR-010, ADR-011 accepted 2026-11-12 and ADR-013 on 2026-11-30) |
 | P9 | CI/CD with OIDC | PR checks and merge-to-main deployment (persistent stack only) |
 | P10 | AI/BI dashboards | Hazard, maritime and data-quality dashboards |
 | P11 | Hardening | Security, cost, idempotency, docs, evidence |
@@ -394,50 +394,135 @@ ADR-011 are `Accepted`, which is Afonso's decision.
 
 **Goal:** prove the always-on ingestion path with one Python container on ECS Fargate that runs a WebSocket
 consumer for EMSC and polling loops for USGS Water Data, NOAA buoys and GDACS, publishing every message to
-Kinesis and landing it in Bronze through Databricks Structured Streaming.
+Kinesis, delivering it through Amazon Data Firehose to an S3 landing prefix, and landing it in Bronze through a
+scheduled serverless Auto Loader job. This is near-real-time ingestion with incremental micro-batch processing,
+not real-time.
 
-Blocked until ADR-008, ADR-010 and ADR-011 are `Accepted`.
+ADR-008, ADR-010 and ADR-011 were accepted on 2026-11-12 and ADR-013 on 2026-11-30. The phase ran end to end on
+2026-11-30/12-01 and was closed on 2026-12-01 with one deferred item: the container-restart duplicate measurement.
 
 ### Tasks
 
 Spike each source separately, saving real samples under `tests/fixtures/<source_name>/` and recording findings in
 `docs/data-sources.md`:
 
-- [ ] `emsc_earthquakes` (WebSocket)
-- [ ] `usgs_water_gauges` (polling)
-- [ ] `noaa_ocean_buoys` (polling)
-- [ ] `gdacs_disaster_alerts` (polling)
+- [x] `emsc_earthquakes` (WebSocket)
+- [x] `usgs_water_gauges` (polling)
+- [x] `noaa_ocean_buoys` (polling)
+- [x] `gdacs_disaster_alerts` (polling)
 
 Then:
 
-- [ ] Package one Python container image with the EMSC WebSocket consumer and the three polling loops (runtime per ADR-010).
-- [ ] Read configuration and any credentials from environment variables or AWS Secrets Manager.
-- [ ] Implement reconnection, bounded retries/backoff, validation and bounded queueing.
-- [ ] Write the producer runtime and its Terraform root; keep Kinesis and the container out of the persistent stack.
-- [ ] Create the Kinesis stream (1 shard, 24h retention) and the Databricks Structured Streaming job.
-- [ ] Land messages into `bronze.stream_emsc_earthquakes`, `bronze.stream_usgs_water_gauges`,
+- [x] Package one Python container image with the EMSC WebSocket consumer and the three polling loops (runtime per ADR-010).
+- [x] Read configuration and any credentials from environment variables or AWS Secrets Manager.
+- [x] Implement reconnection, bounded retries/backoff, validation and bounded queueing.
+- [x] Publish each record as one newline-terminated JSON line, so Firehose objects are valid JSON Lines.
+- [x] Write the producer runtime and its Terraform root; keep Kinesis, Firehose and the container out of the persistent stack.
+- [x] Create the Kinesis stream (1 shard, 24 h retention), the Firehose delivery to the S3 landing prefix and the
+      scheduled serverless Auto Loader job (ADR-013).
+- [x] Use one landing prefix, `stream/year=YYYY/month=MM/day=DD/hour=HH/`, with no dynamic partitioning; the four
+      Auto Loader streams share the prefix, each with its own checkpoint, and filter on the `source` column.
+- [x] Keep the S3 landing bucket inside the streaming root, with a deterministic name, a lifecycle rule, and
+      destroyed together with the root.
+- [x] Create the streaming job paused, resume it after the streaming apply, and pause it before the destroy.
+- [x] Land messages into `bronze.stream_emsc_earthquakes`, `bronze.stream_usgs_water_gauges`,
       `bronze.stream_noaa_ocean_buoys` and `bronze.stream_gdacs_disaster_alerts`.
-- [ ] Route invalid messages to `s3://<bucket>/quarantine/stream/<source>/` with source and batch context.
-- [ ] Keep checkpoints in a non-raw location (Unity Catalog managed storage or a separate checkpoint bucket).
-- [ ] Deploy the container to ECS Fargate and verify it keeps running with reconnection.
-- [ ] Add producer tests that run without AWS, plus an idempotent restart check from a checkpoint.
-- [ ] Document the manual apply/destroy procedure for the streaming stack and its cost while applied.
+- [x] Route invalid messages to `s3://<bucket>/quarantine/stream/<source>/` with source and batch context.
+- [x] Keep checkpoints in a non-raw location (Unity Catalog managed storage or a separate checkpoint bucket).
+- [x] Deploy the container to ECS Fargate and verify it keeps running with reconnection (one task stayed `HEALTHY`
+      for the whole 5.4 h window with no restarts; the reconnect path is covered by unit tests, and no forced
+      reconnect was exercised in the window).
+- [x] Add producer tests that run without AWS (310 tests pass), and a job restart from the Auto Loader checkpoint
+      that does not re-read processed files (verified: the duplicate counts did not change after the pause/resume).
+- [ ] **DEFERRED — measured container restart that shows the expected duplicates. Deferred by Afonso's decision on
+      2026-12-01; this item is not completed.** Only the job restart from the Auto Loader checkpoint was measured,
+      never a container restart. The producers deduplicate in memory only, so a container restart is expected to
+      republish the snapshot it holds and to produce duplicates that Silver must remove. It has to be measured in a
+      future window that runs the streaming stack, and this checkbox stays open until then.
+- [x] Measure the Kinesis-to-Bronze latency instead of promising a figure.
+- [x] Document the manual apply/destroy procedure for the streaming stack and its cost while applied.
 
 ### Definition of Done
 
-The four always-on sources reach their `bronze.stream_*` tables end to end through Kinesis and Structured
-Streaming, invalid messages are visible in Quarantine, each spike sample and finding is committed, a restart from
-the checkpoint is verified, and the streaming stack is applied and destroyed manually without touching the
-persistent stack.
+The four always-on sources reach their `bronze.stream_*` tables end to end through Kinesis, Firehose, an S3
+landing prefix and a scheduled serverless Auto Loader job, invalid messages are visible in Quarantine, each spike
+sample and finding is committed, a job restart from the checkpoint is verified without re-reading processed
+files, the measured latency is recorded, and the streaming stack is applied and destroyed manually without
+touching the persistent stack.
+
+A container restart measured and documented as expected duplicates (the producers deduplicate in memory only) was
+**deferred by Afonso's decision on 2026-12-01**, so the phase was closed without it. Only the job restart from the
+Auto Loader checkpoint was measured. The deferred checkbox stays open in Tasks above and is not recorded as done.
 
 ### Evidence to save
 
-- container and Kinesis metrics screenshots
+- Firehose objects in S3 per source
 - streaming job run
 - Bronze previews per source
 - quarantine example
-- restart-from-checkpoint evidence
+- measured Kinesis-to-Bronze latency
+- restart-from-checkpoint evidence (the container-restart duplicate measurement was deferred, not captured)
 - spike notes and fixture paths
+
+### Measured results (2026-12-01, first real window)
+
+First real run of the always-on path, 2026-11-30T21:38:37Z onwards. Stack applied manually: 22 resources
+(streaming), then 1 added / 2 changed / 1 destroyed for the task definition revision 2, and 6 Databricks
+resources. Drift checks returned `No changes` after each apply. One ECS task, `HEALTHY` from 21:39:03 with no
+restarts during the window.
+
+Ingestion:
+
+- Landing prefix `stream/`: 19 objects at the start of the window, 169 objects at 02:52Z, delivered hour by hour.
+- 26 scheduled runs, all `TERMINATED / SUCCESS` (25 between 22:10 and 02:10, plus the 02:40 catch-up run).
+  Duration 211-244 s, median 225 s.
+- Bronze row counts at the end of the window: `stream_emsc_earthquakes` 315 rows / 305 distinct `message_id`,
+  `stream_gdacs_disaster_alerts` 553 / 375, `stream_noaa_ocean_buoys` 402 / 402,
+  `stream_usgs_water_gauges` 146 / 136.
+
+Measured Kinesis-to-Bronze latency (`_ingested_at` minus envelope `ingested_at`), excluding the first run that
+loaded the pre-existing backlog:
+
+| Source | p50 | p90 | p99 | max |
+| --- | --- | --- | --- | --- |
+| `emsc_earthquakes` | 373 s | 586 s | 654 s | 655 s |
+| `gdacs_disaster_alerts` | 249 s | 255 s | 256 s | 257 s |
+| `noaa_ocean_buoys` | 558 s | 571 s | 578 s | 578 s |
+| `usgs_water_gauges` | 560 s | 580 s | 586 s | 586 s |
+
+That is the 10-minute schedule plus the 60-second Firehose buffer, not a property of the sources. The first run
+showed a 5 550 s maximum because it drained data produced at 20:21 and loaded at 21:54.
+
+Duplicates found in Bronze, by `message_id`:
+
+- `gdacs_disaster_alerts`: 178 ids stored twice, identical payload, in two different landing objects with the same
+  `_ingested_at` second. Firehose at-least-once delivery, not a producer defect.
+- `usgs_water_gauges`: 10 ids stored twice, same shape (identical payload, two objects, no time gap).
+- `noaa_ocean_buoys`: none.
+- `emsc_earthquakes`: 10 ids stored twice with **two different payloads** and up to 4 811 s between them. These are
+  legitimate EMSC revisions of the same event, not duplicates; Silver must keep the latest version per event.
+
+Restart from the Auto Loader checkpoint: the job was paused at 02:19Z and resumed at 02:29:44Z. The 02:20 tick was
+lost (resuming does not replay a missed tick), so the 02:40 run had to drain about 20 minutes of backlog and did it
+in 266 s. Row counts grew by 75 (emsc +20, noaa +41, usgs +14, gdacs +0 because its feed answered HTTP 304) and the
+duplicate counts stayed exactly the same, so no processed file was re-read. The checkpoint volume holds four
+checkpoints whose `commits/` count matches the number of runs, and during the chained run the counts differ per task
+(30/30/29/29) as expected.
+
+Quarantine: one object, `quarantine/stream/emsc_earthquakes/ingest_date=2026-11-30/20261130T234353Z-*.ndjson`
+(276 bytes), `reason: bad_value_shape`, `detail: unknown action 'delete'`, payload
+`{"action":"delete","data":"20261130_0000386"}`. EMSC retracts events with an `action: delete` message; the
+producer rejects it instead of dropping it silently, and the record survives in the persistent quarantine bucket
+rather than in the landing bucket that is destroyed with the stack. Handling retractions is Silver work, not P4c.
+
+Not measured, and deferred by Afonso's decision on 2026-12-01: the container restart that would show the expected
+duplicates (the producers deduplicate in memory only, so a restart should re-publish the current snapshot). Only the
+job restart from the Auto Loader checkpoint was measured, above. The deferred checkbox in Tasks stays open.
+
+The window was closed on 2026-12-01T03:09Z: the job is paused, the task is at zero and `terraform destroy` removed
+the 22 streaming resources (0 added, 0 changed, 22 destroyed). The landing bucket returned 404 afterwards, the
+quarantine bucket survived, and the four checkpoints and the four `bronze.stream_*` tables were left untouched, so a
+later apply resumes from the same checkpoint instead of re-reading files.
 
 ---
 
@@ -586,13 +671,14 @@ The Supabase project is a manual prerequisite; the AWS persistent stack only hol
 # 9b. P8b - AISstream scale-out
 
 **Goal:** add AISstream to the always-on foundation built in P4c, as a regular phase of the portfolio (not
-optional). Blocked until ADR-008, ADR-010 and ADR-011 are Accepted.
+optional). ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12; ADR-013 Accepted on 2026-11-30.
 
 ```
 AISstream (WebSocket)
 -> existing ECS Fargate container (new consumer alongside EMSC and the polling loops; runtime per ADR-010)
 -> Kinesis Data Streams (1 shard, 24h retention; separate Terraform root)
--> Databricks streaming job (Structured Streaming; compute per ADR-011)
+-> Amazon Data Firehose -> S3 landing prefix (JSON Lines; per ADR-013)
+-> scheduled serverless Auto Loader job, Trigger.AvailableNow() (compute per ADR-011)
 -> bronze.stream_ais_vessel_positions
 -> dbt incremental Silver -> Gold
 ```
@@ -617,9 +703,9 @@ runs continuously while it is applied; cost is tracked and the decision is docum
 
 ### Definition of Done
 
-AISstream reaches Bronze end to end through Kinesis and Structured Streaming, invalid messages are visible in
-Quarantine, the Gold layer answers BQ-002 and completes BQ-001, the stack is applied and destroyed manually with
-measured cost, and nothing billable is left running.
+AISstream reaches Bronze end to end through Kinesis, Firehose and the scheduled Auto Loader job, invalid messages
+are visible in Quarantine, the Gold layer answers BQ-002 and completes BQ-001, the stack is applied and destroyed
+manually with measured cost, and nothing billable is left running.
 
 ### Evidence to save
 
@@ -786,7 +872,7 @@ Create milestone pages or checkboxes for these outcomes:
 - [x] **M4 - First API reaches Bronze** (P3, legacy)
 - [x] **M5 - Two APIs reach Bronze** (P4, legacy)
 - [ ] **M5b - First current batch source (NASA FIRMS) reaches Bronze** (P4b)
-- [ ] **M5c - EMSC, USGS, NOAA and GDACS reach Bronze** (P4c)
+- [x] **M5c - EMSC, USGS, NOAA and GDACS reach Bronze** (P4c)
 - [ ] **M6 - Silver + Gold + tests working over the batch and always-on sources** (P5)
 - [ ] **M7 - Quarantine path working** (P6)
 - [ ] **M8 - Daily Airflow pipeline working** (P7)
@@ -846,7 +932,7 @@ For source selection, stop and resolve the source decision before building sourc
 
 The project is complete when all of the following are true:
 
-- real data from the selected public sources is ingested into immutable raw storage (S3 raw for the MWAA batch source, Kinesis for the always-on sources);
+- real data from the selected public sources is ingested into immutable raw storage (S3 raw for the MWAA batch source, Kinesis plus an S3 landing prefix for the always-on sources, ADR-013);
 - Bronze, Silver, Gold, Quarantine, and Snapshot layers exist where applicable;
 - dbt transformations and tests are reproducible;
 - the daily Airflow pipeline orchestrates the configured batch components;
@@ -873,7 +959,7 @@ later dedicated chore, after the shared ingestion core is in place.
 2. Afonso accepts or amends ADR-008, ADR-010, ADR-011 and ADR-012.
 3. Run the P4b spike for NASA FIRMS and save real samples under `tests/fixtures/nasa_firms_fires/`.
 4. Build P4b (NASA FIRMS) end to end, including Bronze.
-5. Build P4c in two steps: the always-on foundation (container, Kinesis, Structured Streaming) and then the EMSC, USGS, NOAA and GDACS producers, with one spike per source.
+5. Build P4c in two steps: the always-on foundation (container, Kinesis, Firehose, S3 landing and the scheduled Auto Loader job, ADR-013) and then the EMSC, USGS, NOAA and GDACS producers, with one spike per source.
 6. Move to P5 (dbt Silver + Gold) once NASA FIRMS and the four always-on sources reach Bronze.
 7. Do not start Fivetran, AISstream, or CI/CD before the batch data contracts are understood.
 

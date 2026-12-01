@@ -1,0 +1,70 @@
+# Always-on producer configuration (P4c).
+#
+# Watched stations, endpoints and intervals live here so a change of watch list
+# does not touch producer code. Everything is validated at startup by
+# ingestion/streaming/config.py: a typo fails the process, it does not silently
+# shrink the watch list.
+#
+# Intervals are all 300 s. EMSC has no interval: the producer holds the
+# WebSocket and publishes every frame the server sends.
+
+[emsc]
+url = "wss://www.seismicportal.eu/standing_order/websocket"
+
+[usgs]
+url = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items"
+interval_seconds = 300
+# 00060 = discharge (ft^3/s), 00065 = gage height (ft).
+parameters = ["00060", "00065"]
+
+# regulated: "true" = the gauge sits in a regulated reach (a dam, lock or
+# reservoir system controls the flow nearby or upstream); "partial" = the flow
+# is moderated through a tributary or is otherwise indirect. BQ-003 must not
+# read a dam release as a flash flood, so the flag travels with the station.
+[[usgs.stations]]
+id = "USGS-07010000"
+regulated = "true"
+
+[[usgs.stations]]
+id = "USGS-06813500"
+regulated = "true"
+
+[[usgs.stations]]
+id = "USGS-09404200"
+regulated = "true"
+
+[[usgs.stations]]
+id = "USGS-07194500"
+regulated = "true"
+
+[[usgs.stations]]
+id = "USGS-03294500"
+regulated = "true"
+
+[[usgs.stations]]
+id = "USGS-13269000"
+regulated = "partial"
+
+[[usgs.stations]]
+id = "USGS-07336820"
+regulated = "partial"
+
+[[usgs.stations]]
+id = "USGS-08361000"
+regulated = "true"
+
+[noaa]
+url = "https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt"
+interval_seconds = 300
+# Nine of the first ten are more than 100 nm offshore, which pairs badly with
+# terrestrial AIS in BQ-002; 41009 (Canaveral, 20 nm) and 46026 (San Francisco,
+# 18 nm) were added for coastal overlap. All twelve reported both WVHT and PRES
+# when the list was fixed on 2026-11-28.
+stations = [
+    "42001", "42036", "41044", "41046", "44013", "46002",
+    "46047", "46059", "51002", "51101", "41009", "46026",
+]
+
+[gdacs]
+url = "https://www.gdacs.org/xml/rss.xml"
+interval_seconds = 300

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-11-12)
 
 ## Context
 
@@ -17,9 +17,9 @@ Airflow on MWAA cannot host those services. MWAA is treated as an ephemeral envi
 Constraints that already apply:
 
 - The repository is public; no credentials in Git (AGENTS.md).
-- Streaming and its compute are not bound by the US$10/month batch guardrail or by Free Edition limits; the model is defined in ADR-011 (Proposed).
+- Streaming and its compute are not bound by the US$10/month batch guardrail or by Free Edition limits; the model is defined in ADR-011 (Accepted 2026-11-12).
 - Terraform is split into persistent and ephemeral AWS stacks (D-006). Kinesis and any producer compute must live in a root that is applied and destroyed manually, never by merge-to-`main` CI.
-- ECS is listed as out of scope in AGENTS.md today. Using it requires this ADR to be Accepted and AGENTS.md to say so explicitly.
+- ECS is listed as out of scope in AGENTS.md today. Using it requires this ADR to be Accepted and AGENTS.md to say so explicitly. Accepting this ADR on 2026-11-12 lifted that restriction for ECS/Fargate and ECR, but only inside `infra/terraform/aws/streaming`, applied and destroyed manually; every other AWS service keeps its previous scope.
 - No unverified cost figures are assumed here. Actual prices must be checked before any apply.
 
 This ADR does not decide the producer's internal design (reconnect policy, batching, schema validation). It decides only where that process runs.
@@ -76,7 +76,7 @@ USGS Water Data, NOAA buoys and GDACS need to be called on an interval. Options 
 ### Cost
 
 - Option 1 has no direct cloud compute cost but is not continuous.
-- Option 2 and Option 3 bill while the producer is running. The streaming budget envelope is defined in ADR-011 (Proposed); no monthly figure is assumed here. Whichever option is chosen, the expected resources, the start command and the exact stop/destroy command must be documented, and Afonso creates and destroys the resources manually while the streaming root is applied.
+- Option 2 and Option 3 bill while the producer is running. The streaming budget envelope is defined in ADR-011 (Accepted 2026-11-12); no monthly figure is assumed here. Whichever option is chosen, the expected resources, the start command and the exact stop/destroy command must be documented, and Afonso creates and destroys the resources manually while the streaming root is applied.
 
 ### Operations
 
@@ -103,18 +103,64 @@ USGS Water Data, NOAA buoys and GDACS need to be called on an interval. Options 
 
 ## Open Questions
 
-- Terraform root layout: should Kinesis and the producer container live in one `aws/streaming` root, or in separate roots? This ADR records the question, not the answer. It is decided when this ADR is Accepted.
+Outcomes decided on 2026-11-12, with the original questions kept.
+
+- Terraform root layout: should Kinesis and the producer container live in one `aws/streaming` root, or in separate roots?
+  **Outcome:** one root. Kinesis, ECR and the ECS task, service and cluster live in
+  `infra/terraform/aws/streaming`, applied and destroyed manually.
 - Task sizing, image build and registry configuration: decided at implementation time.
+  **Outcome:** still open; resolved during P4c implementation, with current pricing checked before any apply.
 - How the container reports liveness and failures: to be defined at implementation time.
+  **Outcome:** still open; resolved during P4c implementation.
 
 ## Decision
 
-*To be filled when Accepted: which option was chosen and why.*
+Accepted by Afonso on 2026-11-12.
+
+**Option 2: Amazon ECS Fargate.** One Python container runs the EMSC WebSocket consumer and the USGS Water
+Data, NOAA buoy and GDACS polling loops. Kinesis, ECR and the ECS task live in a single Terraform root,
+`infra/terraform/aws/streaming`, applied and destroyed manually by Afonso; CI never creates it and the
+persistent and ephemeral stacks are not involved.
+
+Why: it gives a reproducible, deployed, always-on producer with a narrow task role and centralised logs,
+independent of the ephemeral MWAA (D-005), without adding a pet server (Option 3) and without the freshness
+weakness of a local process (Option 1).
+
+- **Task sizing** stays open for implementation.
+- **Liveness and failure reporting** stay open for implementation.
+- **A local process stays allowed for spikes only**; it is not the production runtime.
+
+## Implementation notes (2026-11-30)
+
+The two open points above are closed by the implementation approved before the first apply:
+
+- **Sizing.** 0.25 vCPU and 0.5 GB, the Fargate minimum, one task, public IPv4 in a public subnet instead of
+  a NAT gateway (about US$0.017/hour for the task versus US$0.045/hour for a NAT before data). The load is one
+  WebSocket plus three pollers with intervals of minutes; the sizing is measured in the P4c evidence and only
+  raised with a measurement.
+- **Liveness.** The producer process writes a small JSON file (`/tmp/producers-health.json`) atomically on every
+  completed unit of work, and the container health check (`python -m ingestion.streaming.health`) runs as a
+  separate process that reads it. A **cycle** is a successful poll (even with no new records), a successful EMSC
+  connection, a handled frame or a keepalive tick on an open socket. Publishing is deliberately not the signal:
+  deduplication and quiet sources can leave the publisher idle while every producer works.
+- **First cycle.** Each polling thread calls its first poll as soon as it starts (`run_polling` polls before the
+  first wait, and `main` starts the threads without a stagger or an initial sleep), so the first cycle is the
+  duration of one HTTP request, typically a few seconds. With a 120 s start period, a 30 s interval and 3
+  retries, the container is only declared unhealthy at about 210 s, which is well after the first cycle of a
+  healthy source.
+- **Deployment.** The service uses 0% minimum healthy and 100% maximum, so ECS stops the old task before starting
+  the new one. With one task there is a single EMSC consumer; the default 200% would briefly run two and
+  duplicate every frame. The intuitive 100/100 deadlocks instead: minimum healthy percent is rounded up (one
+  task must stay RUNNING) while maximum percent is rounded down (one task may exist), so the scheduler can
+  neither stop the old task nor start a new one. The cost of 0/100 is a short gap during a deployment.
+- **Failure reporting.** No SNS alarm in this phase: the service replaces an unhealthy task on its own, and the
+  logs plus `aws ecs describe-services` are the operational signal. An alarm on running task count is a natural
+  candidate for P11.
 
 ## Related
 
 - ADR-008: Streaming ingestion path (EMSC, AISstream, USGS Water Data, NOAA buoys, GDACS → Kinesis → Databricks)
-- ADR-011: Compute and budget model for streaming and large-volume extensions (Proposed)
+- ADR-011: Compute and budget model for streaming and large-volume extensions (Accepted 2026-11-12)
 - ADR-004: MWAA ephemeral operating model
 - D-005: MWAA is ephemeral; a producer cannot depend on it
 - D-006: Persistent and ephemeral Terraform stacks

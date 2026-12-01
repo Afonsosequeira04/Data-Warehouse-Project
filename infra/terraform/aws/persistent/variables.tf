@@ -61,6 +61,28 @@ variable "budget_notification_email" {
   type        = string
 }
 
+variable "streaming_budget_limit_amount" {
+  description = "Provisional monthly USD limit for the streaming cost guardrail (ADR-011); not the platform ceiling"
+  type        = number
+  default     = 6
+}
+
+variable "quarantine_retention_days" {
+  description = <<-EOT
+    Days a quarantined record is kept before S3 expires it. Quarantine is
+    evidence for diagnosing a bad payload, so it outlives the streaming stack,
+    but it does not need to be permanent: 90 days covers a debugging window
+    without keeping every rejected record forever.
+  EOT
+  type        = number
+  default     = 90
+
+  validation {
+    condition     = var.quarantine_retention_days >= 1
+    error_message = "The quarantine retention must be at least one day."
+  }
+}
+
 variable "tags" {
   description = "Common tags applied to all resources"
   type        = map(string)

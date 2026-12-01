@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (git-ignored) before running Terraform.
+# name_suffix must match the persistent and Databricks stacks.
+name_suffix = "REPLACE_WITH_THE_SHARED_SUFFIX"
+
+# Producers stay at 0 until the image exists in ECR; the runbook scales to 1.
+desired_count = 0
+image_tag     = "latest"
+
+# Cost knobs, all at their documented minimum for this volume.
+task_cpu                      = 256
+task_memory                   = 512
+kinesis_shard_count           = 1
+kinesis_retention_hours       = 24
+firehose_buffer_interval_seconds = 60
+firehose_buffer_size_mb          = 1
+landing_retention_days        = 7

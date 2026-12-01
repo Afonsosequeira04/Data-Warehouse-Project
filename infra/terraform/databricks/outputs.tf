@@ -67,3 +67,18 @@ output "sql_warehouse_name" {
   description = "Name of the existing SQL Warehouse"
   value       = data.databricks_sql_warehouse.existing.name
 }
+
+output "external_location_stream_landing_name" {
+  description = "Name of the streaming landing external location"
+  value       = databricks_external_location.stream_landing.name
+}
+
+output "stream_checkpoint_volume_path" {
+  description = "Unity Catalog volume that holds the Auto Loader checkpoints"
+  value       = databricks_volume.stream_checkpoints.volume_path
+}
+
+output "stream_bronze_job_id" {
+  description = "Id of the scheduled streaming Bronze job (created paused)"
+  value       = databricks_job.stream_bronze.id
+}

@@ -1,0 +1,27 @@
+# Keep the producer image small and free of anything the container never reads.
+# The build context is the repository root; only this file is honoured, so the
+# image cannot accidentally carry local state or credentials.
+.git
+.gitignore
+.github
+.venv
+.terraform
+**/__pycache__
+**/*.pyc
+.ruff_cache
+.pytest_cache
+reports
+datasets
+docs
+infra
+airflow
+orchestration
+tests
+scripts
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.tfvars
+.env
+.env.*

@@ -1,0 +1,27 @@
+{"action":"update","data":{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [
+      -122.8108,
+      38.8215,
+      -3.4
+    ]
+  },
+  "id": "20261102_0000194",
+  "properties": {
+    "source_id": "2084240",
+    "source_catalog": "EMSC-RTS",
+    "lastupdate": "2026-11-12T09:46:17.225884Z",
+    "time": "2026-11-02T15:14:49.97Z",
+    "flynn_region": "NORTHERN CALIFORNIA",
+    "lat": 38.8215,
+    "lon": -122.8108,
+    "depth": 3.4,
+    "evtype": "ke",
+    "auth": "NC",
+    "mag": 2.6,
+    "magtype": "md",
+    "unid": "20261102_0000194"
+  }
+}}
