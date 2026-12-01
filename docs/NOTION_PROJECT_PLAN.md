@@ -1015,8 +1015,8 @@ Task:
 
 Constraints:
 - Follow AGENTS.md, including "Permissions and safety" (no apply/destroy, no cloud mutations).
-- Follow the architecture in `README.md`, `docs/project-architecture.png` and the accepted ADRs. The technical
-  datasheet (`docs/technical_datasheet.pdf`) predates the 2026-12-01 scope change and is not authoritative.
+- Follow the architecture in `README.md`, `docs/project-architecture.png`, the technical datasheet
+  (`docs/technical_datasheet.pdf`, v2.0 2026-12-01) and the accepted ADRs.
 - Do not depend on any ADR that is still Proposed.
 - Do not change unrelated components.
 - Do not invent credentials or cloud resources that do not exist.
@@ -1083,10 +1083,12 @@ later dedicated chore, after the shared ingestion core is in place.
 7. Do not start AISstream or CI/CD before the batch data contracts are understood.
 
 Schedule the later chores explicitly in the PR/backlog: remove the World Bank/FRED code after the shared ingestion
-core is extracted; update `docs/technical_datasheet.pdf`.
+core is extracted. The datasheet update is done: `docs/technical_datasheet.pdf` was replaced with version 2.0 on
+2026-12-01.
 
 > **Update 2026-12-01:** the Supabase/Fivetran path and the source discovery agent were withdrawn (ADR-014,
-> ADR-015). The architecture PNG was redrawn in the pre-P5 alignment chore. The technical datasheet still describes
-> the old architecture and is a documented follow-up; it has no editable source in the repository.
+> ADR-015). The architecture PNG was redrawn in the pre-P5 alignment chore. The technical datasheet was replaced
+> with version 2.0 on 2026-12-01 and now matches the three-path architecture; it has no editable source in the
+> repository.
 
 Done 2026-11-11: chore `chore/remove-legacy-sources` deleted the retired `world-bank` and `fred` Secrets Manager entries from the persistent stack (names stay reserved during the 30-day recovery window) and moved the `hello_world` DAG to the `databricks` variable.

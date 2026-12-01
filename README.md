@@ -32,8 +32,8 @@ by colour and dashed arrows. They are **not implemented**: the implemented paths
 Firehose raw streaming archive with its Auto Loader job up to Bronze, and the EMSC, USGS Water Data, NOAA and GDACS
 producers that feed them.
 
-Full details: [Technical Datasheet (PDF)](docs/technical_datasheet.pdf). Note that the datasheet predates the current
-architecture (see "Status" below).
+Full details: [Technical Datasheet (PDF)](docs/technical_datasheet.pdf), version 2.0 of 2026-12-01, aligned with
+the three-path architecture described here.
 
 Notion Plan - https://app.notion.com/p/NOTION_PROJECT_PLAN-a0545b08c0b682c9adac81d55a468fd1?source=copy_link
 
