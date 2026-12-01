@@ -92,18 +92,42 @@ The architecture has exactly three ingestion paths:
 
 Three paths is not three sources: the six selected public sources are unchanged.
 
+### Phase renumbering map (2026-12-01)
+
+Withdrawing the Fivetran path also frees its phase number, and the two new planned phases need numbers. Completed
+phases keep their identifiers because evidence files, merged PRs, branches and accepted ADR text refer to them.
+
+| Old ID | Name | New ID |
+|---|---|---|
+| P0 to P4c | Completed phases | unchanged |
+| P5, P6, P7 | dbt, data quality, daily pipeline | unchanged |
+| P8 | Fivetran ingestion path | **withdrawn** (this ADR) |
+| P8b | AISstream scale-out | **P8** |
+| — | Flink streaming ETL and curated features | **P9** (ADR-016) |
+| — | SageMaker predictive analytics | **P10** (ADR-017) |
+| P9 | GitHub Actions + OIDC CI/CD | **P11** |
+| P10 | Databricks AI/BI dashboards | **P12** |
+| P11 | Security, reliability and portfolio hardening | **P13** |
+| P12 | Source discovery agent | **withdrawn** (ADR-015) |
+
+The withdrawn numbers are not reused. ADRs written before 2026-12-01 keep the old identifiers in their bodies
+(ADR-008 mentions P8b, ADR-009 mentions P12) and are not rewritten; this table and the one in
+`docs/decisions/README.md` are the bridge.
+
 ## Consequences
 
 - ADR-007 and ADR-012 are Superseded by this ADR. Their bodies stay as written; they are the record of what was
   decided in October 2026.
 - D-001 ("Fivetran is optional") no longer has anything to be optional about. The phase that implemented it (old P8)
   is withdrawn and its number is not reused.
-- The Terraform removal is a two-stack change: `infra/terraform/databricks` loses one schema and its grants,
-  `infra/terraform/aws/persistent` loses one secret and one IAM ARN entry. Both are applied manually by Afonso;
-  the schema removal destroys an empty schema that never received data.
+- The Terraform removal is a two-stack change, made in a later stage of the same chore: `infra/terraform/databricks`
+  loses one schema and its grants, `infra/terraform/aws/persistent` loses one secret and one IAM ARN entry. Both are
+  applied manually by Afonso, with a per-root approval. Nothing in this ADR asserts that a resource has already been
+  destroyed; the schema is expected to be empty because the connector was never configured.
+- The runbook no longer describes a Fivetran secret to populate. The repo documentation drops the Fivetran wording
+  when the change lands; the docs are updated by the same chore, not by this ADR alone.
 - `docs/data-sources.md` records `macro_watchlist_db` as Withdrawn in the decision log, and the retired-sources table
   carries it for history.
-- The runbook no longer describes a Fivetran secret to populate.
 - Nothing about the completed phases changes: no data, no bucket, no catalog name, no state key and no completed
   evidence file is touched.
 - The repository keeps demonstrating three genuinely different ingestion shapes without an external database.
