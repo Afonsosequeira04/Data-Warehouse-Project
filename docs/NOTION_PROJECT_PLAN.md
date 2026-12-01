@@ -509,6 +509,11 @@ Still missing for the Definition of Done: the measured container restart that sh
 producers deduplicate in memory only, so a restart should re-publish the current snapshot), and the manual
 screenshots listed above.
 
+The window was closed on 2026-12-01T03:09Z: the job is paused, the task is at zero and `terraform destroy` removed
+the 22 streaming resources (0 added, 0 changed, 22 destroyed). The landing bucket returned 404 afterwards, the
+quarantine bucket survived, and the four checkpoints and the four `bronze.stream_*` tables were left untouched, so a
+later apply resumes from the same checkpoint instead of re-reading files.
+
 ---
 
 # 6. P5 - dbt Silver + Gold + tests + snapshots
