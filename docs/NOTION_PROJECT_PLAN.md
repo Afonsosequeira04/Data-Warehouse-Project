@@ -466,9 +466,9 @@ Ingestion:
 - Landing prefix `stream/`: 19 objects at the start of the window, 169 objects at 02:52Z, delivered hour by hour.
 - 26 scheduled runs, all `TERMINATED / SUCCESS` (25 between 22:10 and 02:10, plus the 02:40 catch-up run).
   Duration 211-244 s, median 225 s.
-- Bronze row counts at 02:53Z: `stream_emsc_earthquakes` 315 rows / 305 distinct `message_id`,
-  `stream_gdacs_disaster_alerts` 553 / 375, `stream_noaa_ocean_buoys` 390 / 390,
-  `stream_usgs_water_gauges` 144 / 134.
+- Bronze row counts at the end of the window: `stream_emsc_earthquakes` 315 rows / 305 distinct `message_id`,
+  `stream_gdacs_disaster_alerts` 553 / 375, `stream_noaa_ocean_buoys` 402 / 402,
+  `stream_usgs_water_gauges` 146 / 136.
 
 Measured Kinesis-to-Bronze latency (`_ingested_at` minus envelope `ingested_at`), excluding the first run that
 loaded the pre-existing backlog:
@@ -494,7 +494,7 @@ Duplicates found in Bronze, by `message_id`:
 
 Restart from the Auto Loader checkpoint: the job was paused at 02:19Z and resumed at 02:29:44Z. The 02:20 tick was
 lost (resuming does not replay a missed tick), so the 02:40 run had to drain about 20 minutes of backlog and did it
-in 266 s. Row counts grew by 61 (emsc +20, noaa +29, usgs +12, gdacs +0 because its feed answered HTTP 304) and the
+in 266 s. Row counts grew by 75 (emsc +20, noaa +41, usgs +14, gdacs +0 because its feed answered HTTP 304) and the
 duplicate counts stayed exactly the same, so no processed file was re-read. The checkpoint volume holds four
 checkpoints whose `commits/` count matches the number of runs, and during the chained run the counts differ per task
 (30/30/29/29) as expected.
