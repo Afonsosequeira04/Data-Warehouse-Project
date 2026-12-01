@@ -454,6 +454,61 @@ touching the persistent stack.
 - restart-from-checkpoint evidence, and the container-restart duplicate measurement
 - spike notes and fixture paths
 
+### Measured results (2026-12-01, first real window)
+
+First real run of the always-on path, 2026-11-30T21:38:37Z onwards. Stack applied manually: 22 resources
+(streaming), then 1 added / 2 changed / 1 destroyed for the task definition revision 2, and 6 Databricks
+resources. Drift checks returned `No changes` after each apply. One ECS task, `HEALTHY` from 21:39:03 with no
+restarts during the window.
+
+Ingestion:
+
+- Landing prefix `stream/`: 19 objects at the start of the window, 169 objects at 02:52Z, delivered hour by hour.
+- 26 scheduled runs, all `TERMINATED / SUCCESS` (25 between 22:10 and 02:10, plus the 02:40 catch-up run).
+  Duration 211-244 s, median 225 s.
+- Bronze row counts at 02:53Z: `stream_emsc_earthquakes` 315 rows / 305 distinct `message_id`,
+  `stream_gdacs_disaster_alerts` 553 / 375, `stream_noaa_ocean_buoys` 390 / 390,
+  `stream_usgs_water_gauges` 144 / 134.
+
+Measured Kinesis-to-Bronze latency (`_ingested_at` minus envelope `ingested_at`), excluding the first run that
+loaded the pre-existing backlog:
+
+| Source | p50 | p90 | p99 | max |
+| --- | --- | --- | --- | --- |
+| `emsc_earthquakes` | 373 s | 586 s | 654 s | 655 s |
+| `gdacs_disaster_alerts` | 249 s | 255 s | 256 s | 257 s |
+| `noaa_ocean_buoys` | 558 s | 571 s | 578 s | 578 s |
+| `usgs_water_gauges` | 560 s | 580 s | 586 s | 586 s |
+
+That is the 10-minute schedule plus the 60-second Firehose buffer, not a property of the sources. The first run
+showed a 5 550 s maximum because it drained data produced at 20:21 and loaded at 21:54.
+
+Duplicates found in Bronze, by `message_id`:
+
+- `gdacs_disaster_alerts`: 178 ids stored twice, identical payload, in two different landing objects with the same
+  `_ingested_at` second. Firehose at-least-once delivery, not a producer defect.
+- `usgs_water_gauges`: 10 ids stored twice, same shape (identical payload, two objects, no time gap).
+- `noaa_ocean_buoys`: none.
+- `emsc_earthquakes`: 10 ids stored twice with **two different payloads** and up to 4 811 s between them. These are
+  legitimate EMSC revisions of the same event, not duplicates; Silver must keep the latest version per event.
+
+Restart from the Auto Loader checkpoint: the job was paused at 02:19Z and resumed at 02:29:44Z. The 02:20 tick was
+lost (resuming does not replay a missed tick), so the 02:40 run had to drain about 20 minutes of backlog and did it
+in 266 s. Row counts grew by 61 (emsc +20, noaa +29, usgs +12, gdacs +0 because its feed answered HTTP 304) and the
+duplicate counts stayed exactly the same, so no processed file was re-read. The checkpoint volume holds four
+checkpoints whose `commits/` count matches the number of runs, and during the chained run the counts differ per task
+(30/30/29/29) as expected.
+
+Quarantine: one object, `quarantine/stream/emsc_earthquakes/ingest_date=2026-11-30/20261130T234353Z-*.ndjson`
+(276 bytes), `reason: bad_value_shape`, `detail: unknown action 'delete'`, payload
+`{"action":"delete","data":"20261130_0000386"}`. EMSC retracts events with an `action: delete` message; the
+producer rejects it instead of dropping it silently, and the record survives in the persistent quarantine bucket
+rather than in the landing bucket that is destroyed with the stack. Handling retractions is Silver work, not P4c.
+
+Still missing for the Definition of Done: the measured container restart that shows the expected duplicates (the
+producers deduplicate in memory only, so a restart should re-publish the current snapshot), and the manual
+screenshots listed above.
+
 ---
 
 # 6. P5 - dbt Silver + Gold + tests + snapshots
