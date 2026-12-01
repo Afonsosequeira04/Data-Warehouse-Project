@@ -71,7 +71,6 @@ resource "aws_iam_policy" "mwaa_execution" {
           "secretsmanager:DescribeSecret"
         ]
         Resource = [
-          aws_secretsmanager_secret.macro_watchlist_db.arn,
           aws_secretsmanager_secret.databricks.arn,
           aws_secretsmanager_secret.firms.arn
         ]

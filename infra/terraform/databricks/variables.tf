@@ -74,7 +74,7 @@ variable "sql_warehouse_id" {
 }
 
 variable "uc_principal_pipeline" {
-  description = "Unity Catalog principal for pipeline identity (write access to bronze, silver, gold, quarantine, snapshots, raw_fivetran)"
+  description = "Unity Catalog principal for pipeline identity (write access to bronze, silver, gold, quarantine, snapshots)"
   type        = string
   default     = "account users"
 }

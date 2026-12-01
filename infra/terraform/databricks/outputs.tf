@@ -53,11 +53,6 @@ output "schema_snapshots_name" {
   value       = databricks_schema.snapshots.name
 }
 
-output "schema_raw_fivetran_name" {
-  description = "Name of the raw_fivetran schema"
-  value       = databricks_schema.raw_fivetran.name
-}
-
 output "sql_warehouse_id" {
   description = "ID of the existing SQL Warehouse"
   value       = data.databricks_sql_warehouse.existing.id
