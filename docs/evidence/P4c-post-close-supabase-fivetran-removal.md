@@ -72,7 +72,7 @@ No changes. Your infrastructure matches the configuration.
 
 ```
 Name        : cloud-data-platform/macro-watchlist-db
-ARN         : arn:aws:secretsmanager:us-east-2:190884856981:secret:cloud-data-platform/macro-watchlist-db-k00A1R
+ARN         : arn:aws:secretsmanager:us-east-2:<aws-account-id>:secret:cloud-data-platform/macro-watchlist-db-k00A1R
 Description : Supabase PostgreSQL (macro_watchlist) connection details for Fivetran
 LastChanged : 2026-10-13T06:17:23+01:00
 Tags        : project=cloud-data-platform, stack=persistent, environment=dev, managed_by=terraform
