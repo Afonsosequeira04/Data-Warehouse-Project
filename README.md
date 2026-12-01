@@ -22,8 +22,10 @@ Three paths is not three sources: the same six public sources are used, and each
 it publishes data. Firehose and Flink are independent Kinesis consumers — Firehose keeps the original events, Flink
 produces derived output — and neither replaces the other.
 
-This is **near-real-time**, not real-time: Firehose, Flink and Auto Loader all add latency before data is queryable in
-Delta. Complex Event Processing is out of scope.
+This is **near-real-time**, not real-time: Firehose delivers in incremental micro-batches, and Flink adds file
+rolling, checkpoint commits and a further Auto Loader pass before its output is queryable in Delta. For the polling
+sources the source's own poll interval can dominate the end-to-end freshness. Complex Event Processing is out of
+scope.
 
 In the diagram, the planned components — Flink (P9) and SageMaker predictive analytics (P10) — are distinguished only
 by colour and dashed arrows. They are **not implemented**: the implemented paths are the MWAA batch ingestion, the
