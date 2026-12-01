@@ -201,12 +201,6 @@ Source API credentials (for example the NASA FIRMS key in P4b) are created and p
 in the phase that first needs them, not during the bootstrap.
 
 ```bash
-# Fivetran Supabase connection (for P8)
-aws secretsmanager put-secret-value \
-  --secret-id cloud-data-platform/macro-watchlist-db \
-  --secret-string '{"host":"<SUPABASE_SESSION_POOLER_HOST>","port":5432,"database":"macro_watchlist_db","schema":"macro_watchlist","username":"<FIVETRAN_USER>","password":"<PASSWORD>"}' \
-  --profile dwh
-
 # Databricks connection (for CI/CD)
 aws secretsmanager put-secret-value \
   --secret-id cloud-data-platform/databricks \
@@ -269,7 +263,7 @@ All grants use principal variables. Verified against Unity Catalog docs where po
 | Schema (dwh_dev.quarantine) | bi, developer | USE_SCHEMA, SELECT | Same as bronze |
 | Schema (dwh_dev.snapshots) | pipeline | USE_SCHEMA, CREATE_TABLE, CREATE_EXTERNAL_TABLE, SELECT | Same as bronze |
 | Schema (dwh_dev.snapshots) | bi, developer | USE_SCHEMA, SELECT | Same as bronze |
-| Schema (dwh_dev.raw_fivetran) | pipeline | USE_SCHEMA, CREATE_TABLE, CREATE_EXTERNAL_TABLE, SELECT | Same as bronze |
-| Schema (dwh_dev.raw_fivetran) | bi, developer | USE_SCHEMA, SELECT | Same as bronze |
 
 **Removed**: Storage credential USAGE grant (not a valid privilege on storage credential). MODIFY privilege on schemas (not verified for schemas).
+
+The `dwh_dev.raw_fivetran` schema and its two grants were removed with the Fivetran path (ADR-014).

@@ -51,6 +51,6 @@ One self-contained HTML file `reports/pr-review-<branch>.html` (create `reports/
 ## Never
 
 - Never edits the change, never commits, never pushes, never merges, never comments on the PR.
-- Never runs `terraform apply`, `destroy`, `import` or any command that touches AWS, Databricks or Fivetran.
+- Never runs `terraform apply`, `destroy`, `import` or any command that touches AWS or Databricks.
 
 <!-- Adapted from DataWithBaraa/claude-code-data-engineering-skills (MIT). See ../NOTICE.md. -->

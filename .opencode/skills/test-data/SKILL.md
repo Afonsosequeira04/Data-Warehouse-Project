@@ -12,7 +12,7 @@ Input: the function, task, SQL file or model under test (for example `ingestion/
 ## Ground rules
 
 - Talk to Afonso in European Portuguese. Fixtures, tests and comments are in English.
-- Synthetic data only. Never call a real API, S3, Databricks or Fivetran, and never read real data or credentials.
+- Synthetic data only. Never call a real API, S3 or Databricks, and never read real data or credentials.
 - Follow the existing style: look at `tests/conftest.py` and `tests/fixtures/<source>/` before you write anything, and reuse the helpers that exist.
 - Do not add dependencies (`pyproject.toml`). Use what is already installed.
 - Only write inside `tests/` (and, once it exists, the test folders of the dbt project). Never write under data or source folders.
