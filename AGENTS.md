@@ -166,14 +166,15 @@ These are settled. Do not reverse them casually; if one must change, follow the 
 | D-005 | MWAA is used directly. There is no local Airflow / Docker Compose orchestration in this project. MWAA is treated as an ephemeral environment: created for a work window with Terraform and destroyed afterwards. |
 | D-006 | Terraform starts in P1, not at the end. AWS infrastructure is split into a persistent stack (survives destroys) and an ephemeral stack (MWAA and its networking). |
 | D-007 | The platform is an Earth-monitoring hazard and maritime lakehouse. The six sources are EMSC, AISstream, NASA FIRMS, USGS Water Data, NOAA buoys and GDACS, mixing streaming, batch and polling ingestion shapes. World Bank and FRED are retired. Supabase/Fivetran remains optional and is re-scoped to `watch_region` and `alert_rule`. |
-| D-008 | The architecture has exactly three ingestion paths: MWAA batch with `COPY INTO` (NASA FIRMS), Firehose raw streaming archive, and Flink processed streaming ETL. Firehose and Flink are independent Kinesis consumers and neither replaces the other. |
-| D-009 | Alert thresholds and watched regions are not a data source. They are the `alert_rule` and `watch_region` dbt seeds, committed in the repository and read through `ref()` (ADR-014). |
-| D-010 | Flink uses the DataStream API for ordinary streaming ETL. Complex Event Processing (FlinkCEP) is out of scope (ADR-016, Proposed). |
-| D-011 | SageMaker predictive analytics is a mandatory planned phase (P10): training from Delta, Model Registry, inference from Flink features, predictions written back to Delta Gold (ADR-017, Proposed). |
-| D-012 | Future phases were renumbered on 2026-12-01. Completed phases (P0 to P4c) and P5, P6, P7 keep their ids; the withdrawn numbers (old P8 Fivetran, old P12 discovery) are not reused. The map is in `docs/decisions/README.md`. |
-| D-013 | The GitHub repository is `data-lakehouse-platform`. AWS resource names, buckets, Terraform state keys and the `dwh_dev` catalog keep the `cloud-data-platform` / `dwh_dev` names; the rename is documentation only. |
-| D-014 | One-time scoped exception to review: Afonso may approve a specific `terraform apply` that only removes the Fivetran leftovers, in this chore only, limited to the two roots `infra/terraform/databricks` and `infra/terraform/aws/persistent` and only the `databricks_schema.raw_fivetran` resource plus its grants, and the `aws_secretsmanager_secret.macro_watchlist_db` resource plus its IAM ARN reference. The general rule forbidding agent-run `apply` and `destroy` is unchanged. |
+| D-008 | The Supabase/Fivetran ingestion path and the automated source discovery agent (including REA) were withdrawn on 2026-12-01 (ADR-014, ADR-015). No PostgreSQL operational database, no managed sync connector and no automated source discovery belong to the platform; new sources are added by a normal phase, documented in `docs/data-sources.md`. |
+| D-009 | The architecture has exactly three ingestion paths: MWAA batch with `COPY INTO` (NASA FIRMS), Firehose raw streaming archive, and Flink processed streaming ETL. Firehose and Flink are independent Kinesis consumers and neither replaces the other. |
+| D-010 | Alert thresholds and watched regions are not a data source. They are the `alert_rule` and `watch_region` dbt seeds, committed in the repository and read through `ref()` (ADR-014). |
+| D-011 | Flink uses the DataStream API for ordinary streaming ETL. Complex Event Processing (FlinkCEP) is out of scope (ADR-016, Proposed). |
+| D-012 | SageMaker predictive analytics is a mandatory planned phase (P10): training from Delta, Model Registry, inference from Flink features, predictions written back to Delta Gold (ADR-017, Proposed). |
+| D-013 | Future phases were renumbered on 2026-12-01. Completed phases (P0 to P4c) and P5, P6, P7 keep their ids; the withdrawn numbers (old P8 Fivetran, old P12 discovery) are not reused. The map is in `docs/decisions/README.md`. |
+| D-014 | The GitHub repository is `data-lakehouse-platform`. AWS resource names, buckets, Terraform state keys and the `dwh_dev` catalog keep the `cloud-data-platform` / `dwh_dev` names; the rename is documentation only. |
 | D-015 | The repository is public. A scoped, reversible rename of the GitHub repository to `data-lakehouse-platform` is approved for this chore, after the Terraform cleanup. No AWS, Databricks, bucket, state key or catalog name changes with it. |
+| D-016 | One-time scoped exception, this chore only: Afonso may approve a specific `terraform apply` that only removes the Fivetran leftovers, limited to the two roots `infra/terraform/databricks` and `infra/terraform/aws/persistent` and only to the `databricks_schema.raw_fivetran` resource plus its grants, and the `aws_secretsmanager_secret.macro_watchlist_db` resource plus its IAM ARN reference. The general rule forbidding agent-run `apply` and `destroy` is unchanged. |
 
 D-005 and D-006 refine the datasheet: the datasheet's "shut resources down when not in use" is implemented
 by destroying the ephemeral stack, because MWAA cannot be paused. The datasheet's flat `infra/terraform/aws/`
@@ -181,11 +182,11 @@ becomes `aws/persistent/`, `aws/ephemeral/` and, when streaming starts, `aws/str
 
 **D-007 note (2026-12-01):** the Supabase/Fivetran part of D-007 is **Superseded by ADR-014 (2026-12-01)**, in the
 same way as D-001 and D-002. The Earth-monitoring source set in D-007 stands: the six sources are unchanged, and
-`watch_region` and `alert_rule` are the dbt seeds in D-009. The row above keeps its original wording because it is
+`watch_region` and `alert_rule` are the dbt seeds in D-010. The row above keeps its original wording because it is
 the record of the 2026-11-06 decision.
 
 Also resolved (ADR-007, amended by ADR-012, both superseded by ADR-014): Supabase PostgreSQL as the operational source
-for Fivetran. Withdrawn on 2026-12-01; see D-009.
+for Fivetran. Withdrawn on 2026-12-01; see D-010.
 
 ## Open decisions (ADRs)
 
@@ -513,7 +514,7 @@ rather than blocking a worker unnecessarily.
 - Keep staging models focused on source cleanup, typing, normalization, and reusable business rules.
 - Keep marts focused on analytics-ready dimensions/facts and stable business definitions.
 - Static configuration (`alert_rule`, `watch_region`) is a dbt seed, not a source: CSV committed under
-  `dbt_project/seeds/`, read through `ref()`, tested like a model (ADR-014, D-009).
+  `dbt_project/seeds/`, read through `ref()`, tested like a model (ADR-014, D-010).
 - Add tests for primary keys, relationships, accepted values, and non-null requirements where they are meaningful.
 - Add freshness/recency checks where they provide operational value.
 - Use snapshots for entities whose historical changes matter and document the SCD2 key/change semantics.
