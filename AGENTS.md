@@ -186,7 +186,7 @@ same way as D-001 and D-002. The Earth-monitoring source set in D-007 stands: th
 the record of the 2026-11-06 decision.
 
 Also resolved (ADR-007, amended by ADR-012, both superseded by ADR-014): Supabase PostgreSQL as the operational source
-for Fivetran. Withdrawn on 2026-12-01; see D-010.
+for Fivetran. Withdrawn on 2026-12-01; see D-008.
 
 ## Open decisions (ADRs)
 
