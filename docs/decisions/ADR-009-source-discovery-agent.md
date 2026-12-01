@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Superseded by [ADR-015](ADR-015-withdraw-source-discovery.md) (2026-12-01). Withdrawn before implementation; never accepted.
 
 ## Direction
 

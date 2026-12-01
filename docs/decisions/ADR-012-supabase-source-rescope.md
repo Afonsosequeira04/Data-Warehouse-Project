@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Superseded by [ADR-014](ADR-014-withdraw-supabase-fivetran.md) (2026-12-01). Withdrawn before implementation; never accepted.
 
 ## Context
 
