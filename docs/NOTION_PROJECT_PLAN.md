@@ -36,7 +36,7 @@ incrementally in P1 and P2, and reviewed in P13.
 
 Fixed decisions: MWAA is used directly (no local Airflow) as an ephemeral environment created and destroyed with
 Terraform; Terraform starts in P1; raw data, secrets and the budget live in a persistent stack that a destroy can
-never touch. See `AGENTS.md` (D-001 to D-013) for the full list.
+never touch. See `AGENTS.md` (D-001 to D-016) for the full list.
 
 ## Phase overview
 
