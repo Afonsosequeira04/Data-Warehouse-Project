@@ -12,7 +12,7 @@ Input: a folder, a file or a sample, for example a recorded JSON payload, a CSV 
 ## Ground rules
 
 - Talk to Afonso in European Portuguese. The report page is in European Portuguese.
-- Only profile data you were given as files or pasted samples. Do not call a real API and do not connect to S3, Databricks, Supabase or Fivetran. If more data is needed, tell Afonso exactly which read-only query or export to run.
+- Only profile data you were given as files or pasted samples. Do not call a real API and do not connect to S3 or Databricks. If more data is needed, tell Afonso exactly which read-only query or export to run.
 - Count with scripts, never by eye. Put the scripts in a scratch folder outside the repo (for example `/tmp/profile-<name>/`) and use the Python standard library or what is already installed. Do not add dependencies.
 - Never read credentials. Show personal data masked, if any appears.
 - Tag every finding `[high]`, `[med]` or `[guess]`.

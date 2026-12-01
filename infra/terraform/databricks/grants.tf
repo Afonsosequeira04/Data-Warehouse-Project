@@ -9,12 +9,11 @@ locals {
   }
 
   schema_ids = {
-    bronze       = databricks_schema.bronze.id
-    silver       = databricks_schema.silver.id
-    gold         = databricks_schema.gold.id
-    quarantine   = databricks_schema.quarantine.id
-    snapshots    = databricks_schema.snapshots.id
-    raw_fivetran = databricks_schema.raw_fivetran.id
+    bronze     = databricks_schema.bronze.id
+    silver     = databricks_schema.silver.id
+    gold       = databricks_schema.gold.id
+    quarantine = databricks_schema.quarantine.id
+    snapshots  = databricks_schema.snapshots.id
   }
 
   catalog_roles = {
@@ -43,10 +42,6 @@ locals {
       developer = ["USE_SCHEMA", "SELECT"]
     }
     snapshots = {
-      pipeline  = ["USE_SCHEMA", "CREATE_TABLE", "SELECT", "MODIFY"]
-      developer = ["USE_SCHEMA", "SELECT"]
-    }
-    raw_fivetran = {
       pipeline  = ["USE_SCHEMA", "CREATE_TABLE", "SELECT", "MODIFY"]
       developer = ["USE_SCHEMA", "SELECT"]
     }

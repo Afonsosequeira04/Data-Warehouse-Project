@@ -149,12 +149,6 @@ resource "databricks_schema" "snapshots" {
   comment      = "Snapshots layer - dbt SCD2 historical tracking"
 }
 
-resource "databricks_schema" "raw_fivetran" {
-  name         = "raw_fivetran"
-  catalog_name = databricks_catalog.dwh_dev.name
-  comment      = "Fivetran managed landing area for operational database"
-}
-
 data "databricks_sql_warehouse" "existing" {
   id = var.sql_warehouse_id
 }

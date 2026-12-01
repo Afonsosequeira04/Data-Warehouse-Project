@@ -25,7 +25,7 @@ Input: the table, column, function, file or model to change.
 5. Tests and checks that cover it, and the ones that will break (`tests/`, fixtures, DAG import test, dbt tests).
 6. Infrastructure and governance: Unity Catalog grants, external locations, secrets, IAM policies and ADRs that mention it.
 7. Blast radius in numbers: files, tables, tests, DAG tasks, business questions affected.
-8. The safe order of the change: what to change first, what to rebuild, what to compare before and after, which manual steps Afonso must do (anything that needs `terraform apply`, a Databricks change or a Fivetran change is his).
+8. The safe order of the change: what to change first, what to rebuild, what to compare before and after, which manual steps Afonso must do (anything that needs `terraform apply` or a Databricks change is his).
 9. Give the result as one web page.
 
 ## Output

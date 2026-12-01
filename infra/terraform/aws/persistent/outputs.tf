@@ -33,11 +33,6 @@ output "mwaa_execution_role_arn" {
   value       = aws_iam_role.mwaa_execution.arn
 }
 
-output "macro_watchlist_db_secret_arn" {
-  description = "ARN of the Supabase macro_watchlist_db secret"
-  value       = aws_secretsmanager_secret.macro_watchlist_db.arn
-}
-
 output "databricks_secret_arn" {
   description = "ARN of the Databricks secret"
   value       = aws_secretsmanager_secret.databricks.arn

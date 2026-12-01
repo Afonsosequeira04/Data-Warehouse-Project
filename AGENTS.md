@@ -1,4 +1,4 @@
-# Cloud Data Platform - OpenCode Project Instructions
+# Data Lakehouse Platform - OpenCode Project Instructions
 
 ## Mission
 
@@ -11,7 +11,9 @@ can answer cross-source operational questions such as "which vessels are near a 
 
 The target architecture is AWS + Databricks with Python/Airflow API ingestion, always-on Python streaming
 producers on ECS Fargate, S3 immutable raw storage, Databricks Delta Lake + Unity Catalog, dbt transformations,
-optional Fivetran ingestion, Terraform IaC, GitHub Actions CI/CD with OIDC, and Databricks AI/BI dashboards.
+Terraform IaC, GitHub Actions CI/CD with OIDC, Databricks AI/BI dashboards, and a planned SageMaker predictive
+analytics phase. There are exactly three ingestion paths: MWAA batch, Firehose raw streaming archive, and Flink
+processed streaming ETL.
 
 The project is a data-engineering portfolio project. Prefer a small, understandable production-style solution
 over adding services just to make the architecture look larger.
@@ -37,16 +39,12 @@ Rules for this block:
 - Never advance the phase yourself if the phase's Definition of Done (in `docs/NOTION_PROJECT_PLAN.md`) is not met.
   If it is only partly met, keep the phase and list what is missing in the PR.
 
-### P4c delivery: one branch, one PR
+### Phase delivery: one branch, one PR
 
-P4c is delivered in a single pull request, `#20` on branch `feat/p4c-always-on-foundation`. The branch already
-carries the ADRs, the source spikes and the four producers, and it keeps growing with the runtime, the streaming
-Terraform root, the Databricks job and the streaming budget.
-
-- The PR is opened while the phase is in progress and stays **draft** until the work is done. It is pushed without
-  a closing commit, which is the only way this branch deviates from "the closing commit is the last commit".
-- The phase closing commit (`Current phase`, Definition of Done, §5c checkboxes) is the **last** commit of the
-  branch, and it is made only when the Definition of Done is met.
+- A phase is delivered in a single pull request on a single branch.
+- The PR is opened while the phase is in progress and stays **draft** until the work is done.
+- The phase closing commit (the "Current phase" update, the Definition of Done and the phase checkboxes) is the
+  **last** commit of the branch, and it is made only when the Definition of Done is met.
 - There is no second PR and no re-branching: Afonso makes one merge, at the end, when the phase is complete.
 
 ## Git workflow (mandatory, read first)
@@ -59,8 +57,6 @@ including bootstrap or docs-only work. Never commit to `main`, never push to `ma
 
 Standing authorization: applies to every phase; prompts do not need to repeat it. Run it only when the phase's
 closing commit (the "Current phase" update) exists. Otherwise do not push; report what is pending.
-Exception: the P4c branch is pushed and its draft PR kept up to date before the closing commit, because the phase
-is delivered as one PR; see "P4c delivery: one branch, one PR".
 The repo is PUBLIC. Steps:
 1. Pre-push checks. If any fails, stop and report; do not push.
    - `git branch --show-current` is the phase branch, never `main`.
@@ -140,19 +136,22 @@ component exists merely because it appears in the datasheet or architecture diag
 
 Before modifying an area, inspect the actual files and verify its current state.
 
-At the time of writing the repository contains documentation, Terraform (AWS persistent + Databricks stacks),
-the shared ingestion core, the NASA FIRMS batch ingestion with its MWAA DAG and Bronze COPY INTO SQL, tests and
-recorded fixtures. There is no dbt project yet. Verify this rather than trusting this paragraph.
+At the time of writing the repository contains documentation, Terraform (AWS persistent, ephemeral, streaming and
+Databricks stacks), the shared ingestion core, the NASA FIRMS batch ingestion with its MWAA DAG and Bronze COPY INTO
+SQL, the always-on producers (EMSC, USGS Water Data, NOAA buoys, GDACS) with their Kinesis/Firehose/ECS runtime and
+the Databricks Auto Loader job, tests and recorded fixtures. There is no dbt project yet. Verify this rather than
+trusting this paragraph.
 
 The datasheet and README previously contained placeholders such as `<API 1>`, `<API 2>`, and `<SaaS/DB>`. On
 2026-11-06 the source direction changed to an Earth-monitoring platform: EMSC (earthquakes), AISstream (vessel
-positions), NASA FIRMS (fires), USGS Water Data (gauges), NOAA buoys and GDACS (disaster alerts), plus Supabase
-PostgreSQL via Fivetran re-scoped to `watch_region` and `alert_rule`. NASA FIRMS is the only source that runs
-through MWAA; EMSC, AISstream, USGS Water Data, NOAA buoys and GDACS run always-on in one ECS Fargate container
-(WebSocket consumers and polling loops) and publish to Kinesis. World Bank and FRED are retired: their code
-still exists but is not part of the current design. Never invent that a source property has been verified; every
-unverified endpoint, auth, rate limit, format or licence is recorded as "To verify in spike" in
-`docs/data-sources.md`. Keep a source explicit until its entry has status `Selected` there.
+positions), NASA FIRMS (fires), USGS Water Data (gauges), NOAA buoys and GDACS (disaster alerts). NASA FIRMS is the
+only source that runs through MWAA; EMSC, USGS Water Data, NOAA buoys and GDACS run always-on in one ECS Fargate
+container (WebSocket consumers and polling loops) and publish to Kinesis. AISstream is selected but not implemented
+(planned in P8). On 2026-12-01 the Supabase/Fivetran path and the source discovery agent were withdrawn (ADR-014,
+ADR-015); alert thresholds and watched regions are now the `alert_rule` and `watch_region` dbt seeds. World Bank and
+FRED are retired: their code still exists but is not part of the current design. Never invent that a source property
+has been verified; every unverified endpoint, auth, rate limit, format or licence is recorded as "To verify in spike"
+in `docs/data-sources.md`. Keep a source explicit until its entry has status `Selected` there.
 
 ## Decisions already taken
 
@@ -160,26 +159,40 @@ These are settled. Do not reverse them casually; if one must change, follow the 
 
 | ID | Decision |
 | --- | --- |
-| D-001 | Fivetran is optional, not mandatory. The core platform must work without it. |
-| D-002 | APIs use S3 as immutable raw storage; Fivetran writes directly to Databricks. |
+| D-001 | Fivetran is optional, not mandatory. The core platform must work without it. **Superseded by ADR-014 (2026-12-01).** |
+| D-002 | APIs use S3 as immutable raw storage; Fivetran writes directly to Databricks. **Superseded by ADR-014 (2026-12-01).** |
 | D-003 | KMS is not required at project start; SSE-S3 is sufficient for the portfolio scope. |
 | D-004 | AWS Budgets exist from the beginning, before any expensive resource. |
 | D-005 | MWAA is used directly. There is no local Airflow / Docker Compose orchestration in this project. MWAA is treated as an ephemeral environment: created for a work window with Terraform and destroyed afterwards. |
 | D-006 | Terraform starts in P1, not at the end. AWS infrastructure is split into a persistent stack (survives destroys) and an ephemeral stack (MWAA and its networking). |
 | D-007 | The platform is an Earth-monitoring hazard and maritime lakehouse. The six sources are EMSC, AISstream, NASA FIRMS, USGS Water Data, NOAA buoys and GDACS, mixing streaming, batch and polling ingestion shapes. World Bank and FRED are retired. Supabase/Fivetran remains optional and is re-scoped to `watch_region` and `alert_rule`. |
+| D-008 | The Supabase/Fivetran ingestion path and the automated source discovery agent (including REA) were withdrawn on 2026-12-01 (ADR-014, ADR-015). No PostgreSQL operational database, no managed sync connector and no automated source discovery belong to the platform; new sources are added by a normal phase, documented in `docs/data-sources.md`. |
+| D-009 | The architecture has exactly three ingestion paths: MWAA batch with `COPY INTO` (NASA FIRMS), Firehose raw streaming archive, and Flink processed streaming ETL. Firehose and Flink are independent Kinesis consumers and neither replaces the other. |
+| D-010 | Alert thresholds and watched regions are not a data source. They are the `alert_rule` and `watch_region` dbt seeds, committed in the repository and read through `ref()` (ADR-014). |
+| D-011 | Flink uses the DataStream API for ordinary streaming ETL. Complex Event Processing (FlinkCEP) is out of scope (ADR-016, Proposed). |
+| D-012 | SageMaker predictive analytics is a mandatory planned phase (P10): training from Delta, Model Registry, inference from Flink features, predictions written back to Delta Gold (ADR-017, Proposed). |
+| D-013 | Future phases were renumbered on 2026-12-01. Completed phases (P0 to P4c) and P5, P6, P7 keep their ids; the withdrawn numbers (old P8 Fivetran, old P12 discovery) are not reused. The map is in `docs/decisions/README.md`. |
+| D-014 | The GitHub repository is `data-lakehouse-platform`. AWS resource names, buckets, Terraform state keys and the `dwh_dev` catalog keep the `cloud-data-platform` / `dwh_dev` names; the rename is documentation only. |
+| D-015 | The repository is public. A scoped, reversible rename of the GitHub repository to `data-lakehouse-platform` is approved for this chore, after the Terraform cleanup. No AWS, Databricks, bucket, state key or catalog name changes with it. |
+| D-016 | One-time scoped exception, this chore only: Afonso may approve a specific `terraform apply` that only removes the Fivetran leftovers, limited to the two roots `infra/terraform/databricks` and `infra/terraform/aws/persistent` and only to the `databricks_schema.raw_fivetran` resource plus its grants, and the `aws_secretsmanager_secret.macro_watchlist_db` resource plus its IAM ARN reference. The general rule forbidding agent-run `apply` and `destroy` is unchanged. |
 
 D-005 and D-006 refine the datasheet: the datasheet's "shut resources down when not in use" is implemented
 by destroying the ephemeral stack, because MWAA cannot be paused. The datasheet's flat `infra/terraform/aws/`
 becomes `aws/persistent/`, `aws/ephemeral/` and, when streaming starts, `aws/streaming/`.
 
-Also resolved (ADR-007, amended by ADR-012): Supabase PostgreSQL as the operational source for Fivetran, with
-tables `watch_region` and `alert_rule` for the Earth-monitoring platform.
+**D-007 note (2026-12-01):** the Supabase/Fivetran part of D-007 is **Superseded by ADR-014 (2026-12-01)**, in the
+same way as D-001 and D-002. The Earth-monitoring source set in D-007 stands: the six sources are unchanged, and
+`watch_region` and `alert_rule` are the dbt seeds in D-010. The row above keeps its original wording because it is
+the record of the 2026-11-06 decision.
+
+Also resolved (ADR-007, amended by ADR-012, both superseded by ADR-014): Supabase PostgreSQL as the operational source
+for Fivetran. Withdrawn on 2026-12-01; see D-008.
 
 ## Open decisions (ADRs)
 
-All ADRs are listed here. ADR-001 to ADR-004, ADR-006, ADR-007, ADR-008, ADR-010, ADR-011 and ADR-013 are
-Accepted; ADR-008 is amended by ADR-013 and ADR-007 is amended by ADR-012 (Proposed). ADR-009 and ADR-012 are
-Proposed and must not be implemented until Afonso accepts them.
+All ADRs are listed here. ADR-001 to ADR-004, ADR-006, ADR-008, ADR-010, ADR-011, ADR-013, ADR-014 and ADR-015 are
+Accepted; ADR-008 is amended by ADR-013. ADR-005, ADR-007, ADR-009 and ADR-012 are Superseded. ADR-016 and ADR-017
+are Proposed and must not be implemented until Afonso accepts them.
 
 | ADR | Question | Status |
 | --- | --- | --- |
@@ -189,13 +202,17 @@ Proposed and must not be implemented until Afonso accepts them.
 | ADR-004 | MWAA operating model: creation/destruction workflow, what state must survive a destroy, networking cost options, how DAGs are validated before spending environment time. | Accepted |
 | ADR-005 | Amazon RDS PostgreSQL as the operational source for Fivetran | Superseded by ADR-007 |
 | ADR-006 | Unity Catalog grants in dev with single principal | Accepted |
-| ADR-007 | Supabase PostgreSQL as the operational source for Fivetran | Accepted (amendment proposed in ADR-012) |
+| ADR-007 | Supabase PostgreSQL as the operational source for Fivetran | Superseded by ADR-014 |
 | ADR-008 | Streaming ingestion path (P4c and P8b): EMSC, AISstream, USGS Water Data, NOAA and GDACS through Kinesis into Delta | Accepted (2026-11-12; amended by ADR-013) |
-| ADR-009 | Should an OpenCode agent propose new data sources, and with how much autonomy (P12)? | Proposed |
+| ADR-009 | Should an OpenCode agent propose new data sources, and with how much autonomy (P12)? | Superseded by ADR-015 |
 | ADR-010 | Where do the always-on ingestion producers run (local machine, ECS Fargate, small EC2)? | Accepted (2026-11-12) |
 | ADR-011 | Compute and budget model for streaming and large-volume extensions | Accepted (2026-11-12) |
-| ADR-012 | Re-scope the Supabase operational source to `watch_region` and `alert_rule` | Proposed |
+| ADR-012 | Re-scope the Supabase operational source to `watch_region` and `alert_rule` | Superseded by ADR-014 |
 | ADR-013 | How the always-on producers land in Bronze on Databricks Free Edition (Firehose + S3 + Auto Loader) | Accepted (2026-11-30) |
+| ADR-014 | Withdraw the Supabase/Fivetran ingestion path; `alert_rule` and `watch_region` become dbt seeds | Accepted (2026-12-01) |
+| ADR-015 | Withdraw the automated source discovery agent and REA | Accepted (2026-12-01) |
+| ADR-016 | Flink streaming ETL as an independent Kinesis consumer (P9); CEP out of scope | Proposed |
+| ADR-017 | SageMaker predictive analytics (P10): training, Model Registry, inference, predictions in Gold | Proposed |
 
 The current sources and business questions live in `docs/data-sources.md` and `docs/business-questions.md`:
 the six selected sources, their ingestion mode, and the business questions the Gold layer must answer.
@@ -205,27 +222,34 @@ the six selected sources, their ingestion mode, and the business questions the G
 ### End-to-end flow
 
 ```
-Batch source (NASA FIRMS)
-  └─> MWAA / Airflow ─> S3 immutable raw ─> COPY INTO ─> Databricks Bronze
-                                        └─> Quarantine for rejected records (boundary: ADR-002)
+1. BATCH INGESTION (NASA FIRMS)
+   MWAA / Airflow ─> S3 immutable raw ─> COPY INTO ─> Databricks Bronze
+                                      └─> Quarantine for rejected records (boundary: ADR-002)
 
-Streaming and polling sources (EMSC, AISstream, USGS Water Data, NOAA, GDACS)
-  └─> one Python container on ECS Fargate (WebSocket consumers + polling loops)
-        └─> Kinesis Data Streams ─> Amazon Data Firehose ─> S3 landing prefix (JSON Lines)
-              └─> scheduled serverless job, Auto Loader + Trigger.AvailableNow() ─> bronze.stream_<source>
+2. RAW STREAMING ARCHIVE (EMSC, USGS Water Data, NOAA, GDACS; AISstream in P8)
+   one Python container on ECS Fargate (WebSocket consumers + polling loops)
+     └─> Kinesis Data Streams ─> Amazon Data Firehose ─> S3 landing prefix (JSON Lines)
+           └─> scheduled serverless job, Auto Loader + Trigger.AvailableNow() ─> bronze.stream_<source>
 
-Supabase PostgreSQL ─> Fivetran ─> Databricks (schema: raw_fivetran)
-                                      │
-                                      └─> dbt staging (Silver) ─> dbt marts (Gold) ─> AI/BI
+3. PROCESSED STREAMING ETL (planned in P9, ADR-016 Proposed)
+   same Kinesis Data Streams ─> Amazon Managed Service for Apache Flink (DataStream API)
+     └─> S3 processed prefix (Parquet) ─> Auto Loader ─> Delta staging (separate from raw Bronze)
 
-GitHub ─> GitHub Actions (OIDC) ─> Terraform / deployment / dbt checks
+Bronze ─> dbt staging (Silver) ─> dbt marts (Gold) ─> Databricks AI/BI
+                                    └─> SageMaker predictions written back to Gold (planned in P10, ADR-017 Proposed)
+
+GitHub ─> GitHub Actions (OIDC) ─> Terraform / deployment / dbt checks   (planned in P11)
 ```
 
+Firehose and Flink are independent consumers of the same stream: Firehose keeps the original events, Flink produces
+derived output. Neither replaces the other, and processed output never mixes with the raw archive. Complex Event
+Processing is out of scope.
+
 The mechanism that turns batch raw JSON in S3 into a Bronze Delta table is **COPY INTO via Databricks SQL Warehouse** (ADR-001).
-Do not assume `read_files`, streaming tables, or dbt does it. Streaming and polling sources (EMSC, AISstream,
-USGS Water Data, NOAA, GDACS) follow ADR-008 as amended by ADR-013 (Accepted 2026-11-30): the producers publish to
-Kinesis, Firehose delivers the records to an S3 landing prefix, and a scheduled serverless job reads that prefix with
-Auto Loader and `Trigger.AvailableNow()` into the Bronze stream tables. This is near-real-time ingestion with
+Do not assume `read_files`, streaming tables, or dbt does it. Streaming and polling sources (EMSC, USGS Water Data,
+NOAA, GDACS, and AISstream from P8) follow ADR-008 as amended by ADR-013 (Accepted 2026-11-30): the producers publish
+to Kinesis, Firehose delivers the records to an S3 landing prefix, and a scheduled serverless job reads that prefix
+with Auto Loader and `Trigger.AvailableNow()` into the Bronze stream tables. This is near-real-time ingestion with
 incremental micro-batch processing, not real-time. These sources never go through MWAA and never write the raw bucket.
 
 ### Core layers
@@ -240,11 +264,10 @@ incremental micro-batch processing, not real-time. These sources never go throug
 ### Ingestion responsibilities
 
 - Python + Airflow owns extraction for the one MWAA batch source (NASA FIRMS): pagination, rate limiting, retries, schema validation, and writing raw JSON to S3.
-- Python streaming producers own continuous WebSocket ingestion (EMSC, AISstream) and polling loops (USGS Water Data, NOAA, GDACS); all five run in one container on ECS Fargate and write to Kinesis (ADR-008 and ADR-010, Accepted 2026-11-12).
+- Python streaming producers own continuous WebSocket ingestion (EMSC, and AISstream from P8) and polling loops (USGS Water Data, NOAA, GDACS); they run in one container on ECS Fargate and write to Kinesis (ADR-008 and ADR-010, Accepted 2026-11-12).
 - dbt does not own the main API ingestion. dbt starts at Bronze/Raw and transforms toward Silver/Gold.
-- Fivetran is an additional ingestion path, not a prerequisite for the core platform.
-- Airflow may coordinate Fivetran through its API, including triggering and waiting for synchronization,
-  but Fivetran remains responsible for the connector sync itself.
+- Alert thresholds and watched regions are not ingested from anywhere: they are the `alert_rule` and `watch_region` dbt seeds (ADR-014).
+- Flink (P9) consumes the same Kinesis stream as a second, independent consumer and produces derived output; it never reads or replaces the Firehose archive.
 
 ### Non-negotiable architecture rules
 
@@ -260,9 +283,12 @@ incremental micro-batch processing, not real-time. These sources never go throug
   destroyed manually (ADR-008, ADR-010 and ADR-013, Accepted 2026-11-12 and 2026-11-30). They never belong to the
   persistent or ephemeral stack and are never created by CI. Firehose is allowed there only as the Kinesis-to-S3
   landing for the always-on path; any other use of Firehose stays out of scope.
+- Amazon Managed Service for Apache Flink is allowed only from P9 onwards, in its own root inside
+  `infra/terraform/aws/streaming`, applied and destroyed manually, and only once ADR-016 is Accepted (ADR-016, Proposed).
+- Amazon SageMaker is allowed only from P10 onwards, in its own Terraform root, applied and destroyed manually, and
+  only once ADR-017 is Accepted (ADR-017, Proposed).
 - Secrets and credentials must never be committed to Git. Use AWS Secrets Manager or the appropriate runtime secret mechanism.
 - GitHub authentication to AWS should use OIDC. Do not add long-lived AWS access keys to GitHub Actions.
-- Keep Fivetran optional so the platform remains functional without it if cost or plan constraints make it unavailable.
 - Preserve lineage and governance through Unity Catalog; do not introduce a separate lineage system without a specific requirement.
 - Keep transformations in dbt models/macros/tests rather than duplicating business logic across Python, DAGs, and SQL.
 - Do not add a local orchestration setup (local Airflow, Docker Compose Airflow, etc.). See D-005.
@@ -274,14 +300,15 @@ incremental micro-batch processing, not real-time. These sources never go throug
 Use this structure unless there is a strong reason to change it:
 
 ```
-cloud-data-platform/
+data-lakehouse-platform/
 ├── ingestion/
 │   ├── api/
-│   └── fivetran/
+│   └── streaming/              # always-on producers (ECS Fargate image)
 ├── orchestration/
 │   └── dags/
-├── dbt_project/
+├── dbt_project/                # created in P5
 │   ├── models/
+│   ├── seeds/                  # alert_rule, watch_region
 │   ├── snapshots/
 │   ├── tests/
 │   └── macros/
@@ -290,7 +317,7 @@ cloud-data-platform/
 │       ├── aws/
 │       │   ├── persistent/     # S3 raw + DAG + quarantine buckets, IAM, Secrets Manager, Budgets
 │       │   ├── ephemeral/      # VPC/NAT, MWAA, CloudWatch log config for MWAA
-│       │   └── streaming/      # P4c: Kinesis + Firehose + ECR + ECS Fargate producers (ADR-008/010/013), applied/destroyed manually
+│       │   └── streaming/      # Kinesis + Firehose + ECR + ECS Fargate producers (ADR-008/010/013), plus the Flink root in P9 and the SageMaker root in P10; applied/destroyed manually
 │       └── databricks/
 ├── docs/
 │   ├── decisions/              # ADRs
@@ -301,7 +328,7 @@ cloud-data-platform/
 ├── tests/
 │   └── fixtures/
 ├── .github/
-│   └── workflows/
+│   └── workflows/              # created in P11
 ├── .gitignore
 ├── README.md
 └── AGENTS.md
@@ -424,7 +451,7 @@ Allowed without asking: reading files, git on the working branch, formatters, li
 Never do without explicit, per-action approval from Afonso in the current conversation:
 
 - `terraform apply`, `terraform destroy`, `terraform import`, `terraform state` write commands.
-- Any command that creates, modifies or deletes AWS, Databricks or Fivetran resources or data.
+- Any command that creates, modifies or deletes AWS or Databricks resources or data.
 - Anything that starts or leaves running a billable resource (MWAA, NAT Gateway, SQL Warehouse).
 - Pushing to `main`, force-pushing, rewriting history, `--no-verify`, or merging a PR.
 - Reading, printing or committing credentials, `.env` files or Terraform state.
@@ -471,7 +498,6 @@ The intended main DAG flow is:
 ```
 API ingestion
   > check S3
-  > trigger / wait for Fivetran sync (when enabled)
   > validate raw/landing availability
   > load Bronze (mechanism: ADR-001)
   > dbt build (runner: ADR-003)
@@ -487,6 +513,8 @@ rather than blocking a worker unnecessarily.
 
 - Keep staging models focused on source cleanup, typing, normalization, and reusable business rules.
 - Keep marts focused on analytics-ready dimensions/facts and stable business definitions.
+- Static configuration (`alert_rule`, `watch_region`) is a dbt seed, not a source: CSV committed under
+  `dbt_project/seeds/`, read through `ref()`, tested like a model (ADR-014, D-010).
 - Add tests for primary keys, relationships, accepted values, and non-null requirements where they are meaningful.
 - Add freshness/recency checks where they provide operational value.
 - Use snapshots for entities whose historical changes matter and document the SCD2 key/change semantics.
@@ -506,7 +534,8 @@ Use the documented structure:
 <catalog>.<schema>.<table>
 ```
 
-The intended schema groups are: `bronze`, `silver`, `gold`, `quarantine`, `snapshots`, `raw_fivetran`.
+The intended schema groups are: `bronze`, `silver`, `gold`, `quarantine`, `snapshots`. There is no `raw_fivetran`
+schema: it was removed with the Fivetran path (ADR-014).
 
 - Use permissions that follow least privilege: pipeline identities need write access where necessary,
   BI consumers need read access, and developers receive only the access needed for development.
@@ -566,7 +595,6 @@ Never hard-code:
 - API keys
 - AWS access keys
 - Databricks tokens
-- Fivetran credentials
 - database passwords
 - account IDs when they should be variables
 
