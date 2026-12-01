@@ -878,7 +878,8 @@ SageMaker stack is applied and destroyed manually with measured cost, and nothin
 
 - [ ] Establish protected `main` workflow.
 - [ ] Authenticate to AWS with OIDC.
-- [ ] Deploy Terraform for the persistent stack and Databricks only. Merge to `main` must never create the ephemeral (MWAA) stack or the streaming stack.
+- [ ] Deploy Terraform for the persistent stack and Databricks only. Merge to `main` must never create the ephemeral (MWAA) stack, the streaming stack, the Flink stack or the SageMaker stack.
+- [ ] Keep the Flink (P9) and SageMaker (P10) roots out of every workflow: they are applied and destroyed manually, with a measured cost window.
 - [ ] Deploy Databricks changes.
 - [ ] Run `dbt build`.
 - [ ] Surface failures clearly.
@@ -903,6 +904,8 @@ Answer the approved business questions, for example:
 - gauges near or above flood thresholds, or rising fast (BQ-003)
 - active fires and their evolution by region (BQ-004)
 - GDACS orange/red events and what other sources show nearby (BQ-005)
+- Flink-derived metrics and features from P9, next to the observations they describe (P9)
+- forecasts from P10 next to the current observation and the historical metrics, with the forecast horizon, model version and input freshness visible (P10)
 
 Do not force metrics that do not make sense for the final sources.
 
@@ -912,6 +915,8 @@ Include:
 
 - pipeline status
 - latest successful batch and latest stream checkpoint
+- Flink application health: checkpoint state, replay lag and processed-record counts (P9)
+- prediction freshness: latest prediction, model version and forecast horizon (P10)
 - rows ingested
 - rows rejected
 - failed tests
@@ -931,12 +936,15 @@ A user can understand both the business output and the health of the data pipeli
 ### Tasks
 
 - [ ] Remove secrets and accidental credentials from Git history/repository.
-- [ ] Confirm least-privilege IAM, including the producer runtime and the streaming stack.
+- [ ] Confirm least-privilege IAM, including the producer runtime, the streaming stack, the Flink application role and the SageMaker execution role.
 - [ ] Confirm OIDC workflow.
 - [ ] Confirm no raw S3 overwrite behavior.
 - [ ] Confirm retry/idempotency behavior.
 - [ ] Confirm failure alerts/logging are useful.
 - [ ] Confirm quarantine behavior for batch and streaming.
+- [ ] Confirm checkpoint retention and recovery for the Flink application (P9), and that replay does not duplicate rows.
+- [ ] Confirm the SageMaker endpoint, training jobs and Model Registry artifacts are torn down after the P10 window, and that no billable resource is left running.
+- [ ] Confirm Flink and SageMaker spend is attributed and included in the ADR-011 budget model.
 - [ ] Confirm dbt tests cover the critical models.
 - [ ] Confirm snapshot history works.
 - [ ] Review cloud cost controls, including a check that nothing billable is left running.
