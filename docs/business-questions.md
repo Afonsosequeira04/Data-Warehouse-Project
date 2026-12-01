@@ -47,7 +47,7 @@ EMSC (streaming) + AISstream (streaming)
 
 **Available from phase:**
 
-Streamed earthquakes from P4c; vessel proximity from P8b.
+Streamed earthquakes from P4c; vessel proximity from P8.
 
 **Status:**
 
@@ -94,7 +94,7 @@ NOAA (polling) + AISstream (streaming)
 
 **Available from phase:**
 
-From P4c for buoys; vessels after P8b.
+From P4c for buoys; vessels after P8.
 
 **Status:**
 
@@ -122,7 +122,7 @@ gauge station + observation time (to be confirmed by Afonso in review)
 - station location
 - observation time
 - gauge height and discharge
-- threshold configured in `alert_rule`
+- threshold configured in the `alert_rule` dbt seed
 
 **Required Metrics:**
 
@@ -137,7 +137,7 @@ latest available observation plus the recent window needed for rate of change
 
 **Sources:**
 
-USGS Water Data (polling) + `macro_watchlist_db` alert rules (Supabase PostgreSQL via Fivetran, re-scoped by ADR-012)
+USGS Water Data (polling) + the `alert_rule` dbt seed committed in the repository (ADR-014)
 
 **Available from phase:**
 
@@ -233,7 +233,7 @@ GDACS (polling) + all other sources for corroboration
 
 **Available from phase:**
 
-P5, complete after P8b.
+P5, complete after P8.
 
 **Status:**
 
@@ -263,11 +263,17 @@ These questions are answered by the Data Quality dashboard regardless of busines
 |-------------------|----------------|--------------------|-------------------|
 | BQ-001 | EMSC | AISstream | dim_earthquake_event, dim_vessel, fact_vessel_position, bridge_event_vessel_proximity |
 | BQ-002 | NOAA | AISstream | dim_buoy_station, fact_buoy_observation, dim_vessel, fact_vessel_position |
-| BQ-003 | USGS Water Data | macro_watchlist_db (Supabase PostgreSQL via Fivetran) | dim_gauge_station, fact_gauge_observation, dim_alert_rule, fact_alert_evaluation |
+| BQ-003 | USGS Water Data | the `alert_rule` dbt seed (thresholds) | dim_gauge_station, fact_gauge_observation, dim_alert_rule, fact_alert_evaluation |
 | BQ-004 | NASA FIRMS | none | dim_region, fact_fire_detection |
 | BQ-005 | GDACS | EMSC, NOAA, USGS, NASA FIRMS, AISstream | dim_disaster_event, fact_disaster_event, fact_disaster_corroboration |
 
 Model names are indicative and may change in the dbt phase.
+
+**Static alert configuration.** BQ-003 and the region dimension no longer read an operational database. `dim_alert_rule`
+reads the `alert_rule` dbt seed and the region dimension reads the `watch_region` dbt seed: CSV files committed in the
+dbt project created in P5 (exact path defined in P5) and read through `ref()`. The columns documented for `alert_rule`
+and `watch_region` in ADR-007 and ADR-012 are the starting point; any column not defined there is to be defined in P5.
+No dbt project and no seed file exists yet, and this chore creates none (ADR-014).
 
 ---
 

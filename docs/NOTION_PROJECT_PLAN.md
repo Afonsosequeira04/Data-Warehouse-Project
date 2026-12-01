@@ -20,17 +20,23 @@ EMSC (earthquakes), AISstream (vessel positions), NASA FIRMS (active fires), USG
 NOAA buoys, and GDACS (disaster alerts). P3 and P4 were completed against the retired World Bank and FRED
 sources; they stay in this plan as completed legacy history and their evidence is kept unchanged. The current
 roadmap continues at P4c. ADR-008 (streaming ingestion path), ADR-010 (always-on producer runtime) and ADR-011
-(streaming compute and budget) were accepted on 2026-11-12; ADR-012 (re-scoped Supabase operational source) is
-still `Proposed`. Only Afonso moves an ADR to `Accepted`.
+(streaming compute and budget) were accepted on 2026-11-12. ADR-012 (re-scoped Supabase operational source) was
+left `Proposed` and was later superseded on 2026-12-01 (see the next note). Only Afonso moves an ADR to `Accepted`.
+
+Revision note (2026-12-01): the Supabase/Fivetran ingestion path and the automated source-discovery agent were
+withdrawn (ADR-014 and ADR-015), the ingestion architecture is fixed at exactly three paths, Flink streaming ETL (P9)
+and SageMaker predictive analytics (P10) were added as planned phases, and the remaining future phases were
+renumbered. ADRs written before 2026-12-01 keep the old phase identifiers; the "Phase renumbering map (2026-12-01)"
+below is the bridge between the two numberings.
 
 Earlier revision note: this version adds a phase for the ephemeral MWAA environment, moves Terraform to the start
 of the project (persistent + ephemeral stacks), turns the open technical questions into ADRs, and adds a
 branch -> cleanup -> PR workflow. The old "P8 - Terraform" phase no longer exists: Terraform is built
-incrementally in P1 and P2, and reviewed in P11.
+incrementally in P1 and P2, and reviewed in P13.
 
 Fixed decisions: MWAA is used directly (no local Airflow) as an ephemeral environment created and destroyed with
 Terraform; Terraform starts in P1; raw data, secrets and the budget live in a persistent stack that a destroy can
-never touch. See `AGENTS.md` (D-001 to D-006) for the full list.
+never touch. See `AGENTS.md` (D-001 to D-013) for the full list.
 
 ## Phase overview
 
@@ -42,18 +48,46 @@ never touch. See `AGENTS.md` (D-001 to D-006) for the full list.
 | P3 | API 1 ingestion (legacy) | **DONE** — World Bank Indicators -> S3 raw -> Bronze (source retired 2026-11-06) |
 | P4 | API 2 ingestion (legacy) | **DONE** — FRED -> S3 raw -> Bronze (source retired 2026-11-06) |
 | P4b | NASA FIRMS batch ingestion | **DONE** — three VIIRS satellites -> S3 raw -> Bronze via COPY INTO (2026-11-10) |
-| P4c | Always-on foundation (EMSC, USGS, NOAA, GDACS) | One container on ECS Fargate -> Kinesis -> Firehose -> S3 landing -> scheduled serverless Auto Loader job -> Bronze (in progress; ADR-008, ADR-010, ADR-011 accepted 2026-11-12 and ADR-013 on 2026-11-30) |
-| P5 | dbt Silver + Gold | Models, tests, snapshots over NASA FIRMS, EMSC, USGS, NOAA and GDACS |
+| P4c | Always-on foundation (EMSC, USGS, NOAA, GDACS) | **DONE** — one container on ECS Fargate -> Kinesis -> Firehose -> S3 landing -> scheduled serverless Auto Loader job -> Bronze (closed 2026-12-01 with one deferred item) |
+| P5 | dbt Silver + Gold | **CURRENT — not started.** Models, tests, snapshots and seeds over NASA FIRMS, EMSC, USGS, NOAA and GDACS |
 | P6 | Data quality + quarantine | Rejected records visible and explained |
-| P7 | daily_pipeline | Daily MWAA DAG for FIRMS ingestion, Fivetran trigger/wait, Bronze load, dbt build and dbt test |
-| P8 | Fivetran ingestion path | Managed sync of Supabase `watch_region` and `alert_rule` into Databricks (re-scoped by ADR-012) |
-| P8b | AISstream scale-out | AISstream producer -> Kinesis -> Firehose -> S3 landing -> scheduled Auto Loader job -> Bronze (ADR-008, ADR-010, ADR-011 accepted 2026-11-12 and ADR-013 on 2026-11-30) |
-| P9 | CI/CD with OIDC | PR checks and merge-to-main deployment (persistent stack only) |
-| P10 | AI/BI dashboards | Hazard, maritime and data-quality dashboards |
-| P11 | Hardening | Security, cost, idempotency, docs, evidence |
-| P12 | Source discovery agent | OpenCode agent that proposes new public data sources of any geography — blocked until ADR-009 is Accepted and P9 is merged |
+| P7 | daily_pipeline | Daily MWAA DAG for FIRMS ingestion, Bronze load, dbt build and dbt test |
+| P8 | AISstream scale-out | AISstream producer -> Kinesis -> Firehose -> S3 landing -> scheduled Auto Loader job -> Bronze (ADR-008, ADR-010, ADR-011, ADR-013) |
+| P9 | Flink streaming ETL and curated features | **Planned / not started.** Independent Kinesis consumer: Flink DataStream ETL -> S3 processed landing -> Auto Loader -> separate Delta staging (ADR-016, Proposed) |
+| P10 | SageMaker predictive analytics | **Planned / not started.** Training from Delta, Model Registry, inference from Flink features, predictions back into Delta Gold (ADR-017, Proposed) |
+| P11 | CI/CD with OIDC | PR checks and merge-to-main deployment (persistent stack only) |
+| P12 | AI/BI dashboards | Hazard, maritime and data-quality dashboards |
+| P13 | Hardening | Security, cost, idempotency, docs, evidence |
 
 The implementation should be portfolio-ready: reproducible, observable, secure enough for a demo environment, and easy to explain in an interview.
+
+The target architecture has exactly **three ingestion paths** feeding the same Databricks lakehouse: batch through
+MWAA and COPY INTO (NASA FIRMS), raw streaming archive through Firehose, and processed streaming ETL through Flink.
+Three paths is not three sources: the six selected public sources are unchanged. Firehose and Flink are independent
+Kinesis consumers; Firehose preserves the original events and Flink produces enriched or aggregated output in a
+separate S3 prefix. Do not describe the platform as real-time end to end: Firehose keeps the near-real-time,
+incremental micro-batch model, and Flink adds file rolling, checkpoint commits and Auto Loader latency before its
+output is queryable in Delta. Complex Event Processing (CEP) is out of scope.
+
+## Phase renumbering map (2026-12-01)
+
+| Old ID | Name | New ID |
+|---|---|---|
+| P8 | Fivetran ingestion path | **withdrawn** (ADR-014) |
+| P8b | AISstream scale-out | **P8** |
+| (new) | Flink streaming ETL and curated feature pipeline | **P9** |
+| (new) | SageMaker predictive analytics | **P10** |
+| P9 | GitHub Actions + OIDC CI/CD | **P11** |
+| P10 | Databricks AI/BI dashboards | **P12** |
+| P11 | Security, reliability and portfolio hardening | **P13** |
+| P12 | Source discovery agent | **withdrawn** (ADR-015) |
+
+Completed phases keep their identifiers (P0, P1, P2, P3, P4, P4b, P4c) because evidence files, merged PRs, branches
+and accepted ADR text refer to them. P5, P6 and P7 are unchanged. The withdrawn numbers are not reused.
+
+ADRs written before 2026-12-01 keep the **old** identifiers: ADR-008 mentions P8b, ADR-009 mentions P12 and P9, and
+ADR-006 mentions P11. Their bodies are historical records and are not rewritten; this map is the bridge. ADR-014
+records the same map.
 
 ---
 
@@ -72,10 +106,10 @@ Use these properties:
 | Property | Type | Suggested values |
 |---|---|---|
 | Task | Title | Task name |
-| Phase | Select | P0 Decisions, P1 Foundation, P2 MWAA, P3 API 1 (legacy), P4 API 2 (legacy), P4b FIRMS, P4c Always-on, P5 dbt, P6 Quality, P7 Pipeline, P8 Fivetran, P8b AISstream, P9 CI/CD, P10 BI, P11 Hardening, P12 Discovery |
+| Phase | Select | P0 Decisions, P1 Foundation, P2 MWAA, P3 API 1 (legacy), P4 API 2 (legacy), P4b FIRMS, P4c Always-on, P5 dbt, P6 Quality, P7 Pipeline, P8 AISstream, P9 Flink, P10 SageMaker, P11 CI/CD, P12 BI, P13 Hardening |
 | Status | Status | Not started, In progress, Blocked, Review, Done |
 | Priority | Select | Must, Should, Could |
-| Component | Multi-select | AWS, S3, IAM, Databricks, Unity Catalog, Python, Airflow/MWAA, Fivetran, dbt, Terraform, GitHub Actions, BI, Docs |
+| Component | Multi-select | AWS, S3, IAM, Databricks, Unity Catalog, Python, Airflow/MWAA, dbt, Terraform, GitHub Actions, Flink, SageMaker, BI, Docs |
 | Depends on | Relation | Relation to Tasks |
 | Definition of Done | Text | Testable completion criteria |
 | Verification | Text | Command/check used |
@@ -98,8 +132,8 @@ Properties:
 
 `ADR ID | Decision | Status | Date | Area | Context | Decision | Alternatives | Consequences`
 
-Use this for source selection, Fivetran usage, database choice, ingestion modes, runtime placement, streaming
-compute, incremental strategy, snapshot strategy, networking decisions, and anything else that changes architecture.
+Use this for source selection, ingestion modes, runtime placement, streaming compute, incremental strategy,
+snapshot strategy, networking decisions, and anything else that changes architecture.
 
 ## Database C - Data Sources
 
@@ -107,7 +141,8 @@ Properties:
 
 `Source | Mode | Type | Owner/Provider | API/Connector | Auth | Frequency | Grain | Expected Volume | Raw Path | Destination | Status | Notes`
 
-`Mode` is mandatory: Streaming, Polling, Batch, or Managed sync.
+`Mode` is mandatory: Streaming, Polling or Batch. Alert thresholds and watched regions are not a source: they are
+the `alert_rule` and `watch_region` dbt seeds (ADR-014).
 Status values: Not selected, Shortlisted, Selected, Ready, Retired.
 Do not mark a source "Ready" until its endpoint/connector, authentication approach, expected response shape, and
 destination are known. A property that has not been verified must say "To verify in spike"; never invent endpoints,
@@ -148,6 +183,8 @@ the current phase in `AGENTS.md`. Mirror these into Notion, never the other way 
 > **Legacy (2026-11-06):** P0 was completed against World Bank Indicators, FRED and Supabase. The two macro
 > sources were retired and the business questions were replaced. This section remains as history; current source
 > decisions live in `docs/data-sources.md`, `docs/business-questions.md`, ADR-008 and ADR-010 to ADR-012.
+> **Superseded on 2026-12-01:** the Supabase/Fivetran path was withdrawn too (ADR-014). The completed checkboxes
+> below record what was done then and are not rewritten.
 
 ### Repository bootstrap (OpenCode, first PR)
 
@@ -220,6 +257,10 @@ covered by ADR-011 and are not bound by the $10/month guardrail or by Databricks
 tables, read-only user). The AWS persistent stack only holds the secret container. No RDS resource is created in
 the persistent stack. (Supersedes the previous RDS note from ADR-005, superseded by ADR-007 on 2026-10-13;
 re-scoped by ADR-012, Proposed.)
+
+> **Superseded on 2026-12-01:** the Supabase secret container was withdrawn from the persistent stack (ADR-014).
+> The paragraph above is the record of what P1 created at the time and is not rewritten. The `raw_fivetran` schema
+> created in the Databricks stack was removed in the same change.
 
 ### Databricks / Unity Catalog tasks
 
@@ -529,7 +570,14 @@ later apply resumes from the same checkpoint instead of re-reading files.
 # 6. P5 - dbt Silver + Gold + tests + snapshots
 
 **Goal:** convert the Bronze sources (NASA FIRMS, EMSC, USGS, NOAA, GDACS) into analytics-ready data that answers
-BQ-001 to BQ-005. AISstream arrives later, in P8b.
+BQ-001 to BQ-005. AISstream arrives later, in P8.
+
+## Seeds (static configuration)
+
+- [ ] Create the `alert_rule` and `watch_region` dbt seeds as CSV files committed in the repository (exact path defined in this phase), replacing the withdrawn Supabase operational database (ADR-014).
+- [ ] Define the columns of both seeds. `alert_rule` keeps the columns documented in ADR-007 and ADR-012; any column not defined there is decided in this phase.
+- [ ] Read both seeds through `ref()`: `dim_alert_rule` reads `alert_rule`, and the region dimension reads `watch_region`.
+- [ ] Add tests for the seed primary keys and accepted values.
 
 ## Silver / staging
 
@@ -545,7 +593,7 @@ BQ-001 to BQ-005. AISstream arrives later, in P8b.
 ## Gold / marts
 
 - [ ] Decide the analytical grain of each fact table against `docs/business-questions.md` (draft grains there still need Afonso's confirmation).
-- [ ] Create dimension models (e.g. `dim_region`, `dim_fire_detection`, `dim_gauge_station`, `dim_buoy_station`, `dim_disaster_event`, `dim_alert_rule`).
+- [ ] Create dimension models (e.g. `dim_region`, `dim_fire_detection`, `dim_gauge_station`, `dim_buoy_station`, `dim_disaster_event`, `dim_alert_rule`). `dim_alert_rule` reads the `alert_rule` seed and the region dimension reads the `watch_region` seed; neither reads an external database.
 - [ ] Create fact models (e.g. `fact_fire_detection`, `fact_gauge_observation`, `fact_buoy_observation`, `fact_disaster_event`, `fact_alert_evaluation`).
 - [ ] Document how the same earthquake appearing in EMSC and GDACS will be reconciled.
 - [ ] Add a stable metric layer for dashboard KPIs.
@@ -569,7 +617,8 @@ BQ-001 to BQ-005. AISstream arrives later, in P8b.
 ### Definition of Done
 
 `Bronze -> dbt Silver -> dbt Gold` builds successfully over the Bronze sources (NASA FIRMS, EMSC, USGS, NOAA,
-GDACS), quality tests are meaningful, and at least one historical change is represented through a snapshot.
+GDACS), the `alert_rule` and `watch_region` seeds are committed and tested, quality tests are meaningful, and at
+least one historical change is represented through a snapshot.
 
 ---
 
@@ -607,7 +656,6 @@ The always-on sources (EMSC, USGS, NOAA, GDACS, AISstream) run continuously in t
 - [ ] Add the NASA FIRMS batch ingestion task.
 - [ ] Add FIRMS S3 availability/check tasks.
 - [ ] Add the FIRMS Bronze load step (mechanism per ADR-001).
-- [ ] Add Fivetran trigger/wait steps only when Fivetran is enabled.
 - [ ] Add the dbt build step over the batch and always-on Bronze tables (runner per ADR-003).
 - [ ] Add the dbt test / data-quality step.
 - [ ] Add the final mart-availability check.
@@ -618,7 +666,7 @@ The always-on sources (EMSC, USGS, NOAA, GDACS, AISstream) run continuously in t
 
 ### Definition of Done
 
-One Airflow DAG runs the daily batch pipeline (FIRMS ingestion, the optional Fivetran sync, the Bronze load, and the dbt build and dbt test) with clear dependencies, retries, and observable outcomes, and the environment can be destroyed and rebuilt without losing the ability to run it.
+One Airflow DAG runs the daily batch pipeline (FIRMS ingestion, the Bronze load, and the dbt build and dbt test) with clear dependencies, retries, and observable outcomes, and the environment can be destroyed and rebuilt without losing the ability to run it.
 
 ### Evidence to save
 
@@ -630,45 +678,7 @@ One Airflow DAG runs the daily batch pipeline (FIRMS ingestion, the optional Fiv
 
 ---
 
-# 9. P8 - Fivetran ingestion path
-
-**Goal:** demonstrate a managed database ingestion strategy using:
-
-```
-Supabase PostgreSQL (watch_region, alert_rule)
--> Fivetran
--> Databricks (schema: raw_fivetran, prefix to be confirmed in P8)
-```
-
-Fivetran is the intended second ingestion strategy, but can only be formally skipped later if the actual Fivetran
-plan/account does not support the Databricks destination or another documented blocker exists. ADR-012 (Proposed)
-re-scopes the Supabase database from the old macro watchlist to hazard-monitoring configuration. The Gold alert
-logic evaluates `alert_rule` against the batch sources; `watch_region` holds the regions being watched.
-Until P8, the batch producers read a static configuration from the repository.
-
-### Tasks
-
-- [ ] Create the Supabase project and schema manually (outside AWS Terraform).
-- [ ] Seed `macro_watchlist_db` with `watch_region` and `alert_rule` tables (design to be confirmed when ADR-012 is Accepted).
-- [ ] Create a dedicated read-only Fivetran database user in Supabase.
-- [ ] Store credentials in the AWS Secrets Manager secret for the database.
-- [ ] Configure the Fivetran PostgreSQL connector via the Supabase session pooler.
-- [ ] Configure the Databricks destination (verify Fivetran plan supports it).
-- [ ] Define `raw_fivetran` convention: `dwh_dev.raw_fivetran.<table>` (Fivetran destination schema prefix to be confirmed in P8; Unity Catalog uses three-level naming: catalog.schema.table).
-- [ ] Validate initial synchronization.
-- [ ] Validate incremental synchronization (Query-Based using `xmin`, exact cursor to verify in P8 via session pooler).
-- [ ] Integrate trigger/wait logic with Airflow.
-- [ ] Add downstream dbt staging for the ingested configuration tables.
-- [ ] Verify core pipeline remains functional if Fivetran is disabled.
-
-### Definition of Done
-
-Fivetran demonstrates a managed ingestion path while the core AWS + Databricks + dbt pipeline remains independent.
-The Supabase project is a manual prerequisite; the AWS persistent stack only holds the secret container.
-
----
-
-# 9b. P8b - AISstream scale-out
+# 9. P8 - AISstream scale-out
 
 **Goal:** add AISstream to the always-on foundation built in P4c, as a regular phase of the portfolio (not
 optional). ADR-008, ADR-010 and ADR-011 Accepted on 2026-11-12; ADR-013 Accepted on 2026-11-30.
@@ -718,7 +728,137 @@ manually with measured cost, and nothing billable is left running.
 
 ---
 
-# 10. P9 - GitHub Actions + OIDC CI/CD
+# 10. P9 - Flink Streaming ETL and Curated Feature Pipeline
+
+**Status:** Planned / not started. A committed roadmap phase, not an idea under evaluation, and nothing in it is
+implemented. The decision and its constraints are in ADR-016 (Proposed; Afonso accepts it when this phase starts).
+
+**Goal:** add a second, independent consumer of the existing Kinesis stream that continuously transforms events and
+produces curated features, without touching the raw archive that Firehose keeps.
+
+```
+ECS Fargate producers
+-> Amazon Kinesis Data Streams
+-> Amazon Managed Service for Apache Flink
+     Parsing, validation, normalization, deduplication
+     Reference-data enrichment
+     Time-window aggregations, feature calculations
+-> S3 processed landing (Parquet, separate prefix from the Firehose landing)
+-> Databricks Auto Loader
+-> Delta streaming staging (separate from raw Bronze)
+-> Silver -> Gold
+```
+
+Architectural rules:
+
+- Firehose and Flink are independent consumers of the same stream. Firehose keeps the original events; Flink produces
+  derived output. Neither replaces the other.
+- Flink uses the DataStream API for ordinary streaming ETL. FlinkCEP and Complex Event Processing are **out of scope**:
+  no predefined cross-event sequence rules and no CEP-based alerts.
+- Processed output lives under its own S3 prefix, never mixed with the Firehose landing prefix.
+- Flink-derived Delta staging tables are separate from the raw `bronze.stream_<source>` tables.
+- Event ids, source timestamps, ingestion timestamps and lineage are preserved end to end.
+- Raw and processed representations must not be double-counted; reconciliation happens in Silver.
+- S3 Parquet plus Auto Loader is the recommended first integration. A direct Flink-to-Delta connector remains a
+  documented alternative, subject to connector compatibility and recovery testing.
+
+Freshness: Flink processes events continuously, but file rolling, checkpoint commits and Auto Loader ingestion add
+latency before the output is queryable in Delta, and source polling frequency may dominate the end-to-end latency.
+Do not describe this path as real-time.
+
+### Tasks
+
+1. [ ] Verify and document the existing Kinesis event contract (envelope, `message_id`, `source`, `ingested_at`).
+2. [ ] Review Kinesis capacity, shard configuration and consumer-read requirements for a second consumer.
+3. [ ] Deploy the Flink application on Amazon Managed Service for Apache Flink in its own Terraform root, applied and destroyed manually.
+4. [ ] Consume the existing stream independently of Firehose.
+5. [ ] Implement parsing, validation, normalization, deduplication and reference enrichment.
+6. [ ] Implement useful time-window aggregations and feature calculations.
+7. [ ] Write processed Parquet files to the separate processed prefix.
+8. [ ] Configure checkpoint-aware file delivery and file rolling.
+9. [ ] Integrate the processed prefix with Databricks Auto Loader.
+10. [ ] Create a distinct Delta staging destination for Flink output.
+11. [ ] Reconcile Flink-derived records with raw Bronze data in Silver, without double counting.
+12. [ ] Implement replay, checkpoint-recovery, duplicate and late-event tests.
+13. [ ] Measure end-to-end freshness and record it.
+14. [ ] Expose the derived metrics to Gold and the BI layer.
+
+### Definition of Done
+
+The Flink application consumes the same Kinesis stream as Firehose, writes checkpointed Parquet to its own prefix,
+Auto Loader lands it in a distinct Delta staging schema, Silver reconciles processed and raw records without double
+counting, replay and checkpoint recovery are tested, the measured end-to-end freshness is recorded, and the stack is
+applied and destroyed manually with measured cost and nothing billable left running.
+
+### Evidence to save
+
+- Flink application state and checkpoint metrics
+- processed objects in the S3 processed prefix
+- Delta staging and Silver previews
+- replay / checkpoint-recovery test output
+- measured end-to-end freshness
+- cost while the stack is applied and post-destroy check
+
+---
+
+# 11. P10 - SageMaker Predictive Analytics
+
+**Status:** Planned / not started, and **mandatory**: it counts toward the Definition of Portfolio Completion. The
+decision, inference-mode options, data movement and budget are in ADR-017 (Proposed; Afonso accepts it when this
+phase starts). Nothing in it is implemented.
+
+**Goal:** use the curated lakehouse history to train a model, serve inference from current streaming features, and
+persist predictions back into Delta Gold so the dashboards can show forecasts next to observations.
+
+```
+Delta Silver / Gold historical data
+-> SageMaker Training -> Model Registry -> SageMaker Endpoint
+Selected current features from Flink (P9) --> ^
+Predictions -> Delta Gold -> Databricks SQL Warehouse -> Databricks AI/BI
+```
+
+Rules:
+
+- Training data comes from the curated Delta Silver/Gold history.
+- Flink (P9) produces the current rolling features for online inference. Flink does not generate predictions.
+- SageMaker estimates future outcomes using an approved model from the Model Registry.
+- Predictions are persisted back into Delta with timestamps, forecast horizon, model version, feature version and input freshness.
+- Gold exposes predictions alongside current observations and historical metrics.
+- The BI layer is Databricks AI/BI and reads Gold in Delta, never SageMaker directly. No QuickSight, no CEP.
+- The SageMaker stack is applied and destroyed manually, never by CI. Mandatory does not mean always-on: the ADR-011 budget rules still apply.
+
+### Tasks
+
+1. [ ] **Spike:** confirm history volume and data availability for the target; compare real-time endpoint, serverless, asynchronous and batch transform with their cost; decide how training data moves from Delta to SageMaker (for example an S3 export) and how predictions return to Delta (for example S3 landing + Auto Loader, or COPY INTO) within the Databricks Free Edition limits. Record the outcome in ADR-017.
+2. [ ] Define the modelling target. The starting candidate is the USGS gauge threshold forecasting experiment; the final target, horizon and baseline are confirmed in the spike.
+3. [ ] Build a reproducible, versioned training dataset from Delta Silver/Gold with a time-based train/validation split.
+4. [ ] Train and evaluate the model against a simple baseline, and register it in the SageMaker Model Registry with an approval step.
+5. [ ] Deploy inference per ADR-017 in its own Terraform root, applied and destroyed manually, with measured cost and nothing billable left running.
+6. [ ] Feed selected current features from P9 to inference, preserving feature versions and input freshness.
+7. [ ] Persist predictions to Delta with timestamps, forecast horizon, model version, feature version and input freshness.
+8. [ ] Expose predictions in Gold alongside current observations and historical metrics, with dbt tests.
+9. [ ] Backtest and report model quality against the baseline.
+10. [ ] Include the SageMaker cost in the budget model.
+
+### Definition of Done
+
+A model registered in the Model Registry with an approval step scores a defined target better than the stated
+baseline, inference uses current features from P9 with their versions and freshness preserved, predictions land in
+Delta Gold with their lineage columns, dbt tests cover the prediction tables, the backtest report is committed, the
+SageMaker stack is applied and destroyed manually with measured cost, and nothing billable is left running.
+
+### Evidence to save
+
+- training job and evaluation metrics versus the baseline
+- Model Registry entry and approval
+- endpoint configuration and cost while applied
+- Gold prediction preview and dbt test output
+- backtest report
+- post-destroy check
+
+---
+
+# 12. P11 - GitHub Actions + OIDC CI/CD
 
 **Goal:** turn the project into a repeatable engineering workflow.
 
@@ -750,7 +890,7 @@ without long-lived AWS keys.
 
 ---
 
-# 11. P10 - Databricks AI/BI dashboards
+# 13. P12 - Databricks AI/BI dashboards
 
 **Goal:** make the result understandable to a business user and a data engineer.
 
@@ -784,7 +924,7 @@ A user can understand both the business output and the health of the data pipeli
 
 ---
 
-# 12. P11 - Security, reliability, and portfolio hardening
+# 14. P13 - Security, reliability, and portfolio hardening
 
 **Goal:** move from "it works" to "it is explainable and defensible in an interview".
 
@@ -816,53 +956,16 @@ Someone unfamiliar with the project can clone it, read the documentation, unders
 
 ---
 
-# 12b. P12 - Source discovery agent
+# Withdrawn - Source discovery agent
 
-**Goal:** demonstrate a governed, agent-assisted way to extend the platform with new real public sources of any geography, without weakening the existing ingestion design.
-
-```
-Ingestion pipeline (MWAA + Databricks + streaming)
--> one client per source (existing design, unchanged)
-
-Discovery agent (OpenCode on GitHub Actions, weekly, no AWS/Databricks credentials)
--> opens a source proposal (issue or docs PR)
-
-Afonso
--> reviews the proposal, assigns the BQ number, integrates the accepted source
-```
-
-The agent runs weekly on GitHub Actions, inspects public information about candidate sources, and opens a proposal describing the source, the business question it could answer, and its access method. It never receives AWS or Databricks credentials; its only repository permissions are `contents: write` and `pull-requests: write`. It generates no ingestion code and does not modify the pipeline. Source secrets (API keys) live in AWS Secrets Manager and never appear in a proposal. A source with no documented access may be investigated with REA (github.com/morluto/rea, MIT), limited to a separate manual `workflow_dispatch` run with a user-approved URL and a pinned version — never in the scheduled job, CI, Airflow, or MWAA.
-
-Every proposed source must satisfy the selection criteria in `docs/data-sources.md`: a real analytical need tied to an approved business question, real external data, free or free-tier access, a documented access method, a licence compatible with the project, and a volume appropriate to the portfolio scope. Geography is not a criterion.
-
-### Open Questions (blocking Acceptance of ADR-009)
-
-- Which model/provider runs the agent, and what spending limit applies?
-- Is REA acceptable for this repository, and which terms-of-use policy approves a target before any fetch?
-- Does the GitHub plan support environments with required reviewers for the agent's proposal workflow?
-- GitHub App or `GITHUB_TOKEN` for the agent's write access?
-
-### Tasks
-
-- [ ] Choose the first real source and the business question it answers. Afonso assigns the BQ number; this chore creates no BQ.
-- [ ] Implement the discovery agent at option 2 (propose only: issue or docs PR, no ingestion code).
-- [ ] Review the agent's first proposal and integrate the accepted source through the normal phase or chore flow.
-- [ ] Capture the evidence of a real proposed source reaching Bronze.
-
-### Definition of Done
-
-An agent run proposes at least one real, publicly available source of any geography; Afonso reviews the proposal and integrates the accepted source; the data reaches Bronze without weakening the existing architecture; the flow is documented and reproducible.
-
-### Evidence to save
-
-- Links to the agent runs and the proposal it opened.
-- The integration PR for the accepted source and the resulting Bronze table.
-
-No implementation may start until ADR-009 is Accepted by Afonso and P9 is merged.
+The former P12 (source discovery agent, including the REA-based investigation of undocumented sources) was
+withdrawn on 2026-12-01 (ADR-015). It is no longer a phase, it does not count toward portfolio completion, and no
+automated source-discovery agent or REA usage is part of this repository. New sources are added by a normal phase
+or chore, following the selection criteria in `docs/data-sources.md`.
 
 ---
 
-# 13. Suggested Notion milestones
+# 15. Suggested Notion milestones
 
 Create milestone pages or checkboxes for these outcomes:
 
@@ -873,19 +976,22 @@ Create milestone pages or checkboxes for these outcomes:
 - [x] **M5 - Two APIs reach Bronze** (P4, legacy)
 - [ ] **M5b - First current batch source (NASA FIRMS) reaches Bronze** (P4b)
 - [x] **M5c - EMSC, USGS, NOAA and GDACS reach Bronze** (P4c)
-- [ ] **M6 - Silver + Gold + tests working over the batch and always-on sources** (P5)
+- [ ] **M6 - Silver + Gold + tests + seeds working over the batch and always-on sources** (P5)
 - [ ] **M7 - Quarantine path working** (P6)
 - [ ] **M8 - Daily Airflow pipeline working** (P7)
-- [ ] **M9 - Fivetran path working or formally skipped with a documented reason** (P8)
-- [ ] **M10 - Always-on streaming path demonstrated end to end** (P4c foundation, P8b AISstream)
-- [ ] **M11 - CI/CD with OIDC working** (P9)
-- [ ] **M12 - BI + data-quality dashboards working** (P10)
-- [ ] **M13 - Portfolio hardening complete** (P11)
-- [ ] **M14 - Source discovery agent** (P12)
+- [ ] **M9 - Always-on streaming path demonstrated end to end** (P4c foundation, P8 AISstream)
+- [ ] **M10 - Flink processed path landing in Delta staging** (P9)
+- [ ] **M11 - SageMaker predictions in Gold** (P10)
+- [ ] **M12 - CI/CD with OIDC working** (P11)
+- [ ] **M13 - BI + data-quality dashboards working** (P12)
+- [ ] **M14 - Portfolio hardening complete** (P13)
+
+The former M9 (Fivetran) and M14 (source discovery) were withdrawn on 2026-12-01 (ADR-014, ADR-015) and are not
+reused.
 
 ---
 
-# 14. OpenCode execution style
+# 16. OpenCode execution style
 
 Do not give OpenCode the entire roadmap as one giant implementation request.
 Use one phase, or one small group of dependent tasks, at a time. One phase = one branch = one PR.
@@ -928,29 +1034,33 @@ For source selection, stop and resolve the source decision before building sourc
 
 ---
 
-# 15. Definition of portfolio completion
+# 17. Definition of portfolio completion
 
 The project is complete when all of the following are true:
 
 - real data from the selected public sources is ingested into immutable raw storage (S3 raw for the MWAA batch source, Kinesis plus an S3 landing prefix for the always-on sources, ADR-013);
 - Bronze, Silver, Gold, Quarantine, and Snapshot layers exist where applicable;
+- the `alert_rule` and `watch_region` seeds are committed, tested and read by the Gold models;
 - dbt transformations and tests are reproducible;
 - the daily Airflow pipeline orchestrates the configured batch components;
-- the always-on streaming path is demonstrated end to end (P4c foundation, P8b AISstream);
-- the second ingestion strategy is demonstrated through Fivetran or explicitly documented as skipped;
+- the always-on streaming path is demonstrated end to end (P4c foundation, P8 AISstream);
+- the three ingestion paths exist and are documented: MWAA batch, Firehose raw streaming archive, and Flink processed streaming ETL;
 - Unity Catalog governs the Databricks objects;
 - Terraform represents the core infrastructure, including a separate streaming root;
 - CI/CD runs checks and uses OIDC rather than long-lived AWS credentials;
 - secrets are handled outside source code;
 - business and data-quality dashboards exist;
+- a model trained with SageMaker scores better than its stated baseline and its predictions land in Delta Gold (P10);
 - monitoring, cost control, and failure handling are documented;
-- the source discovery agent proposes a real public source that is then integrated through the normal phase flow (P12);
 - the README and architecture diagram describe the actual final state;
 - screenshots/logs/examples provide evidence for the major portfolio claims.
 
+Fivetran and the source discovery agent are no longer part of the definition: both were withdrawn on 2026-12-01
+(ADR-014, ADR-015).
+
 ---
 
-# 16. Starting the replanned roadmap (2026-11-06)
+# 18. Starting the replanned roadmap (2026-11-06)
 
 The bootstrap and P1 to P4 are historical and complete. World Bank and FRED are retired; their code is removed in a
 later dedicated chore, after the shared ingestion core is in place.
@@ -961,10 +1071,13 @@ later dedicated chore, after the shared ingestion core is in place.
 4. Build P4b (NASA FIRMS) end to end, including Bronze.
 5. Build P4c in two steps: the always-on foundation (container, Kinesis, Firehose, S3 landing and the scheduled Auto Loader job, ADR-013) and then the EMSC, USGS, NOAA and GDACS producers, with one spike per source.
 6. Move to P5 (dbt Silver + Gold) once NASA FIRMS and the four always-on sources reach Bronze.
-7. Do not start Fivetran, AISstream, or CI/CD before the batch data contracts are understood.
+7. Do not start AISstream or CI/CD before the batch data contracts are understood.
 
 Schedule the later chores explicitly in the PR/backlog: remove the World Bank/FRED code after the shared ingestion
-core is extracted; rename the Supabase secrets in Terraform (plan only, Afonso applies); redraw
-`docs/project-architecture.png`; update `docs/technical_datasheet.pdf`.
+core is extracted; update `docs/technical_datasheet.pdf`.
+
+> **Update 2026-12-01:** the Supabase/Fivetran path and the source discovery agent were withdrawn (ADR-014,
+> ADR-015). The architecture PNG was redrawn in the pre-P5 alignment chore. The technical datasheet still describes
+> the old architecture and is a documented follow-up; it has no editable source in the repository.
 
 Done 2026-11-11: chore `chore/remove-legacy-sources` deleted the retired `world-bank` and `fred` Secrets Manager entries from the persistent stack (names stay reserved during the 30-day recovery window) and moved the `hello_world` DAG to the `databricks` variable.

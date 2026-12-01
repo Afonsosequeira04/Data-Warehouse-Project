@@ -2,16 +2,18 @@
 
 This document tracks the concrete data sources selected for the platform. Sources are chosen **after** business questions are defined (see `docs/business-questions.md`).
 
-Status values: `Not selected` | `Shortlisted` | `Selected` | `Ready` | `Retired`
+Status values: `Not selected` | `Shortlisted` | `Selected` | `Ready` | `Retired` | `Withdrawn`
 
 `Mode` is mandatory for every source. It determines the ingestion path and the phase that builds it:
 
-- **Streaming** — a long-lived WebSocket consumer runs inside the always-on producers container and publishes each message to Kinesis Data Streams; a Databricks Structured Streaming job lands it in a Bronze stream table. Decided in ADR-008; the runtime is decided in ADR-010 (both accepted 2026-11-12).
+- **Streaming** — a long-lived WebSocket consumer runs inside the always-on producers container and publishes each message to Kinesis Data Streams; Amazon Data Firehose delivers the original events to an S3 landing prefix and a scheduled serverless Auto Loader job lands them in a Bronze stream table. Decided in ADR-008 and ADR-013; the runtime is decided in ADR-010 (all accepted).
 - **Polling** — a long-lived loop in the same always-on producers container calls an HTTP API at a fixed interval and publishes each response to Kinesis Data Streams; it follows the same Bronze path as streaming.
 - **Batch** — a scheduled MWAA/Airflow task pulls an HTTP API and writes raw JSON to S3; Bronze loads it with COPY INTO (ADR-001).
-- **Managed sync** — a Fivetran connector, with no custom ingestion code.
 
-Sources on the Kinesis path have no immutable raw S3 object: Kinesis retains messages for 24 hours and the first persistent copy is Bronze. Rejected messages go to the S3 quarantine prefix.
+Sources on the Kinesis path never write the raw bucket. Kinesis retains messages for 24 hours; Firehose writes the
+original events to the streaming stack's S3 landing prefix, which is a durable archive while the stack is applied but
+is destroyed with it. The first copy that survives the stack is Bronze. Rejected messages go to the persistent S3
+quarantine bucket.
 
 Everything marked **"To verify in spike"** is unknown today. Each source gets one spike in its phase that records a real sample in `tests/fixtures/` before any ingestion code is written. Do not fill these fields from memory or from another project.
 
@@ -71,7 +73,7 @@ verbatim from [seismicportal.eu/terms.html](https://www.seismicportal.eu/terms.h
 | **Destination** | Bronze: `<catalog>.bronze.stream_ais_vessel_positions` (name proposed in ADR-008); Silver/Gold via dbt incremental |
 | **Business Questions** | BQ-001 (supporting); BQ-002 (supporting); BQ-005 (corroboration) |
 | **Status** | Selected |
-| **Notes** | Built in P8b (high-volume scale-out). Streaming path only; ADR-008, ADR-010 and ADR-011 accepted on 2026-11-12. Volume control matters: the spike must document feed filtering and the producer's bounded window. Terms and licence to be captured in the spike. |
+| **Notes** | Built in P8 (high-volume scale-out). Streaming path only; ADR-008, ADR-010 and ADR-011 accepted on 2026-11-12 and ADR-013 on 2026-11-30. Volume control matters: the spike must document feed filtering and the producer's bounded window. Terms and licence to be captured in the spike. No AISstream code exists yet. |
 
 ---
 
@@ -226,23 +228,16 @@ warning.
 
 ---
 
-## SaaS / Database Source — Supabase PostgreSQL via Fivetran
+## Reference Configuration — `alert_rule` and `watch_region` dbt seeds
 
-| Property | Value |
-|----------|-------|
-| **Source Name** | `macro_watchlist_db` |
-| **Mode** | Managed sync |
-| **Type** | Operational PostgreSQL database |
-| **Owner/Provider** | Supabase |
-| **Database** | Supabase PostgreSQL (via session pooler) |
-| **Fivetran Connector** | PostgreSQL |
-| **Authentication** | Database credentials (provided later through approved secret mechanism) |
-| **Sync Frequency** | Daily (or on-demand via Airflow trigger) |
-| **Expected Volume (per sync)** | Under 1,000 rows total across all tables |
-| **Data Grain** | One row per entity (`watch_region`, `alert_rule`) |
-| **Destination** | Databricks: `dwh_dev.raw_fivetran.<table>` (Fivetran destination schema prefix to be confirmed in P8) |
-| **Status** | Selected |
-| **Notes** | Re-scoped by ADR-012 (Proposed): the tables are `watch_region` and `alert_rule`, replacing the earlier `watchlist_country`, `watchlist_indicator` and old `alert_rule`. They hold reference data for the Gold alert evaluation, not copies of the public feeds. Until P8 the producers read static configuration from the repository. Fivetran is optional (D-001); if the Databricks destination is unavailable or cost-prohibitive on the plan, P8 is formally skipped with a reason. Security: TLS, dedicated read-only Fivetran database user, no credentials in Git, credentials stored through the approved secret mechanism. Supabase project created manually, outside AWS Terraform; the AWS persistent stack only holds the secret container. Session pooler connection, Query-Based sync with xmin cursor (exact cursor to verify in P8). See ADR-007 and ADR-012. |
+The alert thresholds (BQ-003) and the watched regions are **not a data source**. They are static configuration
+committed in the repository as two dbt seeds, `alert_rule` and `watch_region`, in the dbt project created in P5
+(exact path defined in P5) and read by the Gold models through `ref()`. `dim_alert_rule` reads `alert_rule`; the
+region dimension reads `watch_region`. The columns documented for both tables in ADR-007 and ADR-012 are the starting
+point, and any column not defined there is to be defined in P5. No dbt project and no seed file exists yet.
+
+This replaces the withdrawn Supabase PostgreSQL operational database and its Fivetran connector. There is no
+PostgreSQL, Fivetran, `macro_watchlist_db` or `raw_fivetran` in the architecture (ADR-014).
 
 ---
 
@@ -254,6 +249,7 @@ Retained here for history. Any ingestion code for them still in the repository w
 |--------|-------------|---------|--------|
 | `world_bank_indicators` | API 1 (macro indicators, batch) | 2026-11-06 | Project re-scoped to Earth monitoring; macro questions retired |
 | `fred_economic_series` | API 2 (macro series, batch) | 2026-11-06 | Project re-scoped to Earth monitoring; macro questions retired |
+| `macro_watchlist_db` (Supabase PostgreSQL via Fivetran) | Operational database for the managed-sync path | 2026-12-01 | Fivetran PostgreSQL connector withdrawn; `alert_rule` and `watch_region` are now dbt seeds in the repository (ADR-014) |
 
 ---
 
@@ -261,7 +257,7 @@ Retained here for history. Any ingestion code for them still in the repository w
 
 1. **Business questions first**: sources must answer the questions in `docs/business-questions.md`
 2. **Real data**: no synthetic or mock APIs in the production pipeline
-3. **Mode variety**: the set must exercise streaming, polling, batch and managed sync
+3. **Mode variety**: the set must exercise streaming, polling and batch
 4. **Auth variety**: at least one source must exercise API-key handling through Secrets Manager
 5. **Volume**: portfolio-scale (thousands to low millions of records per run), except where ADR-011 explicitly allows more
 6. **Accessibility**: publicly accessible or a free tier that supports a demo
@@ -286,3 +282,4 @@ Retained here for history. Any ingestion code for them still in the repository w
 | 2026-11-06 | Supabase PostgreSQL (macro_watchlist_db) | Selected | Selected (re-scoped) | Afonso | Tables `watch_region`, `alert_rule`; ADR-012 amends ADR-007 |
 | 2026-11-06 | World Bank Indicators | Selected | Retired | Afonso | Project re-scoped to Earth monitoring |
 | 2026-11-06 | FRED Economic Series | Selected | Retired | Afonso | Project re-scoped to Earth monitoring |
+| 2026-12-01 | Supabase PostgreSQL (`macro_watchlist_db`) | Selected (re-scoped) | Withdrawn | Afonso | Fivetran PostgreSQL connector not implemented; `alert_rule` and `watch_region` become dbt seeds in the repository (ADR-014) |
