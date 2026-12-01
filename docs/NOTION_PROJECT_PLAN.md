@@ -1015,7 +1015,8 @@ Task:
 
 Constraints:
 - Follow AGENTS.md, including "Permissions and safety" (no apply/destroy, no cloud mutations).
-- Follow the architecture in docs/technical_datasheet.pdf and the accepted ADRs.
+- Follow the architecture in `README.md`, `docs/project-architecture.png` and the accepted ADRs. The technical
+  datasheet (`docs/technical_datasheet.pdf`) predates the 2026-12-01 scope change and is not authoritative.
 - Do not depend on any ADR that is still Proposed.
 - Do not change unrelated components.
 - Do not invent credentials or cloud resources that do not exist.
