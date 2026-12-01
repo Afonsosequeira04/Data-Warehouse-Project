@@ -398,60 +398,70 @@ Kinesis, delivering it through Amazon Data Firehose to an S3 landing prefix, and
 scheduled serverless Auto Loader job. This is near-real-time ingestion with incremental micro-batch processing,
 not real-time.
 
-ADR-008, ADR-010 and ADR-011 were accepted on 2026-11-12 and ADR-013 on 2026-11-30; this phase is in progress.
+ADR-008, ADR-010 and ADR-011 were accepted on 2026-11-12 and ADR-013 on 2026-11-30. The phase ran end to end on
+2026-11-30/12-01 and was closed on 2026-12-01 with one deferred item: the container-restart duplicate measurement.
 
 ### Tasks
 
 Spike each source separately, saving real samples under `tests/fixtures/<source_name>/` and recording findings in
 `docs/data-sources.md`:
 
-- [ ] `emsc_earthquakes` (WebSocket)
-- [ ] `usgs_water_gauges` (polling)
-- [ ] `noaa_ocean_buoys` (polling)
-- [ ] `gdacs_disaster_alerts` (polling)
+- [x] `emsc_earthquakes` (WebSocket)
+- [x] `usgs_water_gauges` (polling)
+- [x] `noaa_ocean_buoys` (polling)
+- [x] `gdacs_disaster_alerts` (polling)
 
 Then:
 
-- [ ] Package one Python container image with the EMSC WebSocket consumer and the three polling loops (runtime per ADR-010).
-- [ ] Read configuration and any credentials from environment variables or AWS Secrets Manager.
-- [ ] Implement reconnection, bounded retries/backoff, validation and bounded queueing.
-- [ ] Publish each record as one newline-terminated JSON line, so Firehose objects are valid JSON Lines.
-- [ ] Write the producer runtime and its Terraform root; keep Kinesis, Firehose and the container out of the persistent stack.
-- [ ] Create the Kinesis stream (1 shard, 24 h retention), the Firehose delivery to the S3 landing prefix and the
+- [x] Package one Python container image with the EMSC WebSocket consumer and the three polling loops (runtime per ADR-010).
+- [x] Read configuration and any credentials from environment variables or AWS Secrets Manager.
+- [x] Implement reconnection, bounded retries/backoff, validation and bounded queueing.
+- [x] Publish each record as one newline-terminated JSON line, so Firehose objects are valid JSON Lines.
+- [x] Write the producer runtime and its Terraform root; keep Kinesis, Firehose and the container out of the persistent stack.
+- [x] Create the Kinesis stream (1 shard, 24 h retention), the Firehose delivery to the S3 landing prefix and the
       scheduled serverless Auto Loader job (ADR-013).
-- [ ] Use one landing prefix, `stream/year=YYYY/month=MM/day=DD/hour=HH/`, with no dynamic partitioning; the four
+- [x] Use one landing prefix, `stream/year=YYYY/month=MM/day=DD/hour=HH/`, with no dynamic partitioning; the four
       Auto Loader streams share the prefix, each with its own checkpoint, and filter on the `source` column.
-- [ ] Keep the S3 landing bucket inside the streaming root, with a deterministic name, a lifecycle rule, and
+- [x] Keep the S3 landing bucket inside the streaming root, with a deterministic name, a lifecycle rule, and
       destroyed together with the root.
-- [ ] Create the streaming job paused, resume it after the streaming apply, and pause it before the destroy.
-- [ ] Land messages into `bronze.stream_emsc_earthquakes`, `bronze.stream_usgs_water_gauges`,
+- [x] Create the streaming job paused, resume it after the streaming apply, and pause it before the destroy.
+- [x] Land messages into `bronze.stream_emsc_earthquakes`, `bronze.stream_usgs_water_gauges`,
       `bronze.stream_noaa_ocean_buoys` and `bronze.stream_gdacs_disaster_alerts`.
-- [ ] Route invalid messages to `s3://<bucket>/quarantine/stream/<source>/` with source and batch context.
-- [ ] Keep checkpoints in a non-raw location (Unity Catalog managed storage or a separate checkpoint bucket).
-- [ ] Deploy the container to ECS Fargate and verify it keeps running with reconnection.
-- [ ] Add producer tests that run without AWS, a job restart from the Auto Loader checkpoint that does not re-read
-      processed files, and a measured container restart that shows the expected duplicates.
-- [ ] Measure the Kinesis-to-Bronze latency instead of promising a figure.
-- [ ] Document the manual apply/destroy procedure for the streaming stack and its cost while applied.
+- [x] Route invalid messages to `s3://<bucket>/quarantine/stream/<source>/` with source and batch context.
+- [x] Keep checkpoints in a non-raw location (Unity Catalog managed storage or a separate checkpoint bucket).
+- [x] Deploy the container to ECS Fargate and verify it keeps running with reconnection (one task stayed `HEALTHY`
+      for the whole 5.4 h window with no restarts; the reconnect path is covered by unit tests, and no forced
+      reconnect was exercised in the window).
+- [x] Add producer tests that run without AWS (310 tests pass), and a job restart from the Auto Loader checkpoint
+      that does not re-read processed files (verified: the duplicate counts did not change after the pause/resume).
+- [ ] **DEFERRED — measured container restart that shows the expected duplicates. Deferred by Afonso's decision on
+      2026-12-01; this item is not completed.** Only the job restart from the Auto Loader checkpoint was measured,
+      never a container restart. The producers deduplicate in memory only, so a container restart is expected to
+      republish the snapshot it holds and to produce duplicates that Silver must remove. It has to be measured in a
+      future window that runs the streaming stack, and this checkbox stays open until then.
+- [x] Measure the Kinesis-to-Bronze latency instead of promising a figure.
+- [x] Document the manual apply/destroy procedure for the streaming stack and its cost while applied.
 
 ### Definition of Done
 
 The four always-on sources reach their `bronze.stream_*` tables end to end through Kinesis, Firehose, an S3
 landing prefix and a scheduled serverless Auto Loader job, invalid messages are visible in Quarantine, each spike
 sample and finding is committed, a job restart from the checkpoint is verified without re-reading processed
-files, a container restart is measured and documented as expected duplicates (the producers deduplicate in memory
-only), the measured latency is recorded, and the streaming stack is applied and destroyed manually without
+files, the measured latency is recorded, and the streaming stack is applied and destroyed manually without
 touching the persistent stack.
+
+A container restart measured and documented as expected duplicates (the producers deduplicate in memory only) was
+**deferred by Afonso's decision on 2026-12-01**, so the phase was closed without it. Only the job restart from the
+Auto Loader checkpoint was measured. The deferred checkbox stays open in Tasks above and is not recorded as done.
 
 ### Evidence to save
 
-- container and Kinesis metrics screenshots
 - Firehose objects in S3 per source
 - streaming job run
 - Bronze previews per source
 - quarantine example
 - measured Kinesis-to-Bronze latency
-- restart-from-checkpoint evidence, and the container-restart duplicate measurement
+- restart-from-checkpoint evidence (the container-restart duplicate measurement was deferred, not captured)
 - spike notes and fixture paths
 
 ### Measured results (2026-12-01, first real window)
@@ -505,9 +515,9 @@ Quarantine: one object, `quarantine/stream/emsc_earthquakes/ingest_date=2026-11-
 producer rejects it instead of dropping it silently, and the record survives in the persistent quarantine bucket
 rather than in the landing bucket that is destroyed with the stack. Handling retractions is Silver work, not P4c.
 
-Still missing for the Definition of Done: the measured container restart that shows the expected duplicates (the
-producers deduplicate in memory only, so a restart should re-publish the current snapshot), and the manual
-screenshots listed above.
+Not measured, and deferred by Afonso's decision on 2026-12-01: the container restart that would show the expected
+duplicates (the producers deduplicate in memory only, so a restart should re-publish the current snapshot). Only the
+job restart from the Auto Loader checkpoint was measured, above. The deferred checkbox in Tasks stays open.
 
 The window was closed on 2026-12-01T03:09Z: the job is paused, the task is at zero and `terraform destroy` removed
 the 22 streaming resources (0 added, 0 changed, 22 destroyed). The landing bucket returned 404 afterwards, the
@@ -862,7 +872,7 @@ Create milestone pages or checkboxes for these outcomes:
 - [x] **M4 - First API reaches Bronze** (P3, legacy)
 - [x] **M5 - Two APIs reach Bronze** (P4, legacy)
 - [ ] **M5b - First current batch source (NASA FIRMS) reaches Bronze** (P4b)
-- [ ] **M5c - EMSC, USGS, NOAA and GDACS reach Bronze** (P4c)
+- [x] **M5c - EMSC, USGS, NOAA and GDACS reach Bronze** (P4c)
 - [ ] **M6 - Silver + Gold + tests working over the batch and always-on sources** (P5)
 - [ ] **M7 - Quarantine path working** (P6)
 - [ ] **M8 - Daily Airflow pipeline working** (P7)

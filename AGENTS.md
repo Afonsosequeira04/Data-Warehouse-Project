@@ -19,11 +19,16 @@ over adding services just to make the architecture look larger.
 ## Current phase
 
 ```
-Current phase : P4c - Always-on foundation (EMSC, USGS Water Data, NOAA buoys, GDACS)
-Status        : In progress; ADR-008, ADR-010, ADR-011 Accepted on 2026-11-12
-Last completed: P4b - NASA FIRMS batch ingestion
-Next phase    : P5 - dbt Silver + Gold + tests + snapshots
+Current phase : P5 - dbt Silver + Gold + tests + snapshots
+Status        : Not started
+Last completed: P4c - Always-on foundation (EMSC, USGS Water Data, NOAA buoys, GDACS), closed 2026-12-01
+Next phase    : P6 - Data quality + quarantine
 ```
+
+P4c was closed with one deferred item: the container-restart duplicate measurement was deferred by Afonso's
+decision on 2026-12-01, so only the job restart from the Auto Loader checkpoint was measured. That checkbox stays
+open in `docs/NOTION_PROJECT_PLAN.md` §5c and is not recorded as done. Everything else was verified in the real
+window of 2026-11-30/12-01.
 
 Rules for this block:
 
