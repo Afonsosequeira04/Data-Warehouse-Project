@@ -18,6 +18,10 @@ provided. Each root was still reviewed and approved as a separate plan.
 | 2026-12-01T21:41Z | `infra/terraform/aws/persistent` | `0 added, 1 changed, 1 destroyed` |
 | 2026-12-01T21:57Z | `infra/terraform/databricks` | `0 added, 0 changed, 2 destroyed` |
 
+Approval wording: the persistent plan was approved with the exact word `APPLY`. The Databricks plan was approved
+with `apply` in lowercase; it was accepted as the same approval for that specific saved plan file, and no other
+flag or target was added because of it.
+
 ## Root A - `infra/terraform/databricks`
 
 ### Pre-check (read-only)
@@ -96,8 +100,12 @@ aws_iam_policy.mwaa_execution: Modifications complete after 1s
 Apply complete! Resources: 0 added, 1 changed, 1 destroyed.
 ```
 
-The secret was destroyed with the default 30-day recovery window, no force deletion:
-`DeletedDate = 2026-12-01T21:41:23Z`, scheduled deletion around 2026-12-31. The IAM policy
+The secret was destroyed with the provider's default recovery window and no force deletion. `DeletedDate` was
+observed from `aws secretsmanager describe-secret` as `2026-12-01T21:41:23Z`; that timestamp is the moment the
+deletion was requested, not the moment it becomes final. The end of the recovery window is **derived**, not
+observed: the Terraform provider leaves `recovery_window_in_days` at its default of 30, so the secret becomes
+eligible for final deletion 30 days after the `DeletedDate` (around 2026-12-31). Nothing in this evidence reads
+the actual scheduled deletion time from the service. The IAM policy
 `cloud-data-platform-mwaa-execution-dev` lost only the ARN entry of that secret; the `databricks` and `firms`
 secrets and their ARN entries are unchanged, as are the raw, DAG, quarantine and Unity Catalog managed
 buckets, the roles and the monthly budget.
