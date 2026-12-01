@@ -25,6 +25,11 @@ produces derived output — and neither replaces the other.
 This is **near-real-time**, not real-time: Firehose, Flink and Auto Loader all add latency before data is queryable in
 Delta. Complex Event Processing is out of scope.
 
+In the diagram, the planned components — Flink (P9) and SageMaker predictive analytics (P10) — are distinguished only
+by colour and dashed arrows. They are **not implemented**: the implemented paths are the MWAA batch ingestion, the
+Firehose raw streaming archive with its Auto Loader job up to Bronze, and the EMSC, USGS Water Data, NOAA and GDACS
+producers that feed them.
+
 Full details: [Technical Datasheet (PDF)](docs/technical_datasheet.pdf). Note that the datasheet predates the current
 architecture (see "Status" below).
 
